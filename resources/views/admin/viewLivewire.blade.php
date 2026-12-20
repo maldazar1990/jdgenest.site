@@ -3,7 +3,7 @@
 @section("content")
 
         <div class="col-12">
-            <div class="card mb-4">
+            <div @class(['card mb-4', 'pt-3 shadow-sm' => $model instanceof App\Contact])>
                 @if($model instanceof App\Contact)
                 <livewire:message-detail-view :model="$model" />
                 @endif
@@ -14,7 +14,3 @@
         </div>
         
 @endsection
-
-
-
-`

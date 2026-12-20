@@ -19,7 +19,7 @@ return new class extends Migration
             $table->foreignId('role_id');
             $table->timestamps();
 
-            $table->foreign('users_id')
+            $table->foreign('user_id')
                 ->references('id')->on('users')
                 ->onDelete('cascade')->onUpdate('cascade');
 

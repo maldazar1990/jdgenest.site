@@ -1,26 +1,26 @@
 {
   "resources/js/admin/app.js": {
-    "file": "assets/app-BjdyKqty.js",
+    "file": "assets/app-kkJyzrgd.js",
     "name": "app",
     "src": "resources/js/admin/app.js",
     "isEntry": true,
     "css": [
-      "assets/app-n3RKuqPu.css"
+      "assets/app-DVoSniZr.css"
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-BZZIiJee.js",
+    "file": "assets/app-Bpva2qa3.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true
   },
   "resources/sass/admin/app.scss": {
-    "file": "assets/app-CR8mBqx2.css",
+    "file": "assets/app-CXDVExkY.css",
     "src": "resources/sass/admin/app.scss",
     "isEntry": true
   },
   "resources/sass/app.scss": {
-    "file": "assets/app-Rd4OX6Nh.css",
+    "file": "assets/app-DLLbE_lb.css",
     "src": "resources/sass/app.scss",
     "isEntry": true
   }

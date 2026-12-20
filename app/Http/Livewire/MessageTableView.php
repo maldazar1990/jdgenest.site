@@ -3,7 +3,6 @@
 namespace App\Http\Livewire;
 use LaravelViews\Facades\Header;
 use App\Contact;
-use Illuminate\Support\Facades\Crypt;
 use LaravelViews\Views\TableView;
 
 class MessageTableView extends TableView
@@ -12,7 +11,7 @@ class MessageTableView extends TableView
      * Sets a model class to get the initial data
      */
     protected $model = Contact::class;
-    public $searchBy = ['name', 'email', 'message'];
+    public $searchBy = ['text'];
     protected $paginate = 10;
     public $sortOrder = 'desc';
     public $sortBy = 'id';
@@ -28,6 +27,7 @@ class MessageTableView extends TableView
             Header::title('Email')->sortBy('email'),
             Header::title('Message')->sortBy('text'),
             Header::title('Date')->sortBy('created_at'),
+            'Lecture',
         ];
     }
 
@@ -38,12 +38,13 @@ class MessageTableView extends TableView
      */
     public function row($model): array
     {
-        $name = substr(Crypt::decryptString($model->name),0,20);
+        $name = e(mb_substr($model->displayName(), 0, 20));
         return [
             "<a href='".route("admin_msg_show",$model)."'>" . $name . "</a>",
-            substr(Crypt::decryptString($model->email),0,50),
-            substr($model->text,0,20),
-            $model->created_at->format("d/m/Y"),
+            e(mb_substr($model->displayEmail(), 0, 50)),
+            e(mb_substr((string) $model->text, 0, 20)),
+            $model->created_at?->format('d/m/Y') ?? '—',
+            '<a class="btn btn-sm btn-outline-primary" href="'.e(route('admin_msg_show', $model)).'">Voir le message</a>',
         ];
     }
 

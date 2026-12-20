@@ -108,10 +108,6 @@ class Users extends Authenticatable
         );
     }
 
-    public function roles(){
-        return $this->belongsToMany(Role::class);
-    }
-
     public function posts()
     {
         return $this->hasMany('App\post');
@@ -132,7 +128,7 @@ class Users extends Authenticatable
             ->verify(decrypt($this->two_factor_secret), $code);
 
         if ($codeIsValid) {
-            $this->two_factor_confirmed_at = \carbon()->now();
+            $this->two_factor_confirmed_at = now();
             $this->save();
 
             return true;

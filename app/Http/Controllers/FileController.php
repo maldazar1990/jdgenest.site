@@ -89,7 +89,7 @@ class FileController extends Controller
             $name = Str::slug($request->name."-".time(),"_");
         }
 
-        $new_name = str::slug( $nameWithoutExtension, "_").'.'.$image->getClientOriginalExtension();
+        $new_name = Str::slug($nameWithoutExtension, '_').'-'.Str::random(10).'.'.$image->extension();
         $image->move(\storage_path("images/"), $new_name);
 
 
@@ -106,7 +106,7 @@ class FileController extends Controller
         $modelImage->file = "images/".$new_name;
         $modelImage->hash = md5_file(\public_path("images/").$new_name);
         $modelImage->save();
-        dispatch(new ConvertImage($new_name,$imageDb));
+        dispatch(new ConvertImage($new_name,$modelImage));
         return redirect()->route("admin_files")
             ->with('message','Nouvelle image téléchargée.');
     }

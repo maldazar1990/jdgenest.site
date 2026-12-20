@@ -14,6 +14,7 @@ return new class extends Migration
     public function up()
     {
         Schema::table('infos', function($table) {
+            $table->string('type')->nullable();
             $table->enum("typeinfo",["tech","exp","job"])->nullable();
             $table->date("datestart")->nullable();
             $table->date("dateend")->nullable();

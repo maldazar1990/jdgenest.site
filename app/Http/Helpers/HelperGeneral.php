@@ -4,14 +4,29 @@ namespace App\Http\Helpers;
 
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
-use Stevebauman\Hypertext\Transformer;
+use Dom\HTMLDocument;
 
 define('PATHIMAGE',$path = \public_path("images/"));
 
 class HelperGeneral {
 
+    /** Plain text for excerpts and metadata. Escape at the output boundary. */
+    public static function plainText(string $html): string
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><body>'.$html, LIBXML_NOERROR, 'UTF-8');
+        foreach ($document->querySelectorAll('script, style, template, noscript') as $node) {
+            $node->remove();
+        }
+        foreach ($document->querySelectorAll('p, div, li, br, h1, h2, h3, h4, h5, h6, tr, td, blockquote') as $node) {
+            $node->before(' ');
+            $node->after(' ');
+        }
+
+        return trim(preg_replace('/\s+/u', ' ', $document->body->textContent));
+    }
+
     static function getFirstWordFromText(string $text, int $length = 30): string{
-        $smartpost = (new Transformer())->toText($text);
+        $smartpost = self::plainText($text);
         $smartpost =  Str::words($smartpost, $length);
         return $smartpost;
     }

@@ -3,6 +3,7 @@
 namespace App;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * App\Role
@@ -33,8 +34,14 @@ class Role extends Model
         'description',
     ];
 
+    public static function userPivotKey(): string
+    {
+        // Older installations use the key inferred from the plural Users model.
+        return once(static fn () => Schema::hasColumn('role_users', 'user_id') ? 'user_id' : 'users_id');
+    }
+
     public function users()
     {
-        return $this->belongsToMany(Users::class);
+        return $this->belongsToMany(Users::class, 'role_users', 'role_id', self::userPivotKey());
     }
 }

@@ -56,10 +56,10 @@ class PostTableView extends TableView
     {
         return [
             "<a href='".route('admin_posts_edit', $model->id)."'>".Str::substr($model->title,0,20)."</a>",
-            $model->created_at->format("d/m/Y"),
+            $model->created_at?->format('d/m/Y') ?? '—',
             "<a href='".route('post', $model->slug)."' target='_blank' rel='noopener noreferrer'>".Str::substr($model->title,0,20)."</a>",
             $model->comments->count(),
-            config("app.status")[$model->status],
+            config("app.status")[$model->status] ?? "—",
         ];
     }
 }

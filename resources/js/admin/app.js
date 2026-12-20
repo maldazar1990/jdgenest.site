@@ -1,3 +1,4 @@
+import 'bootstrap-5/dist/js/bootstrap.bundle.js';
 import Quill from 'quill';
 import "quill/dist/quill.core.css";
 import "quill/dist/quill.snow.css";
@@ -113,10 +114,7 @@ function validateTitleInput(element) {
     let model = element.dataset.model;
     if (model !== null) {
         let url = "";
-        let appUrl = window.appurl;
-        if(appUrl.indexOf("https:") === -1) {
-            appUrl = "https:"+appUrl;
-        }
+        const appUrl = window.location.origin;
         switch(model) {
             case "posts":
                 url = new URL(appUrl+`/admin/posts/title`);
@@ -359,12 +357,12 @@ $(function () {
         });
     }
 
-    $('button[data-toggle="tab"]').on('shown.bs.tab', function (event) {
+    $('button[data-bs-toggle="tab"]').on('shown.bs.tab', function (event) {
 
-        let input = $($(event.target).attr("data-target")).find("input");
+        let input = $($(event.target).attr("data-bs-target")).find("input");
         let isUpdate = $("#isupdate").val();
         let previewImage = document.querySelector("#previewImage");
-        switch ($(event.target).attr("data-target")) {
+        switch ($(event.target).attr("data-bs-target")) {
             case "#nav-upload":
                 if(isUpdate == "0") {
                     input.prop("required", true);
@@ -378,15 +376,15 @@ $(function () {
             case "#nav-picker":
                 $("#collapseimagepicker").collapse("show");
                 if(isUpdate == '0') {
-                    let input = $($(event.target).attr("data-target")).find("select");
+                    let input = $($(event.target).attr("data-bs-target")).find("select");
                     input.prop("required", true);
                 }
             default:
                 break
         }
-        switch ($(event.relatedTarget).attr("data-target")) {
+        switch ($(event.relatedTarget).attr("data-bs-target")) {
             case "#nav-upload": {
-                let lastInput = $($(event.relatedTarget).attr("data-target")).find("input");
+                let lastInput = $($(event.relatedTarget).attr("data-bs-target")).find("input");
                 lastInput.prop("required", false);
                 lastInput.removeClass("is-invalid");
                 lastInput.val("");
@@ -401,7 +399,7 @@ $(function () {
             }
             break;
             case "#nav-url": {
-                let lastInput = $($(event.relatedTarget).attr("data-target")).find("input");
+                let lastInput = $($(event.relatedTarget).attr("data-bs-target")).find("input");
                 lastInput.prop("required", false);
                 lastInput.removeClass("is-invalid");
                 lastInput.val("");
@@ -421,7 +419,7 @@ $(function () {
 
             break;
             case "#nav-picker": {
-                let lastInput = $($(event.relatedTarget).attr("data-target")).find("select");
+                let lastInput = $($(event.relatedTarget).attr("data-bs-target")).find("select");
                 lastInput.prop("required", false);
                 lastInput.removeClass("is-invalid");
                 lastInput.val("");
@@ -510,7 +508,7 @@ $(function () {
                     input.addEventListener("input", function (e) {
                         let date = new Date(input.value);
                         let elemDateStart = document.getElementById(input.dataset.datestart);
-                        if (datestart) {
+                        if (elemDateStart) {
                             let datestart = new Date(elemDateStart.value);
                             if (date < datestart) {
                                 input.classList.add("is-invalid");
@@ -591,7 +589,7 @@ $(function () {
                 qlEditor.css("border");
             }
             if(valid===true){
-                form.submit();
+                form.dispatchEvent(new CustomEvent('admin-save', { bubbles: true }));
             }
 
         });

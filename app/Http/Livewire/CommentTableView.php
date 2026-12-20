@@ -60,9 +60,9 @@ class CommentTableView extends TableView
     {
         $post = post::find($model->post_id);
         return [
-            substr($model->post,0,20)."...",
-            "<a href='".route("admin_posts_edit",$post)."'>".$post->title."</a>",
-            $model->created_at->format("d/m/Y"),
+            e(mb_substr((string) $model->post, 0, 20))."...",
+            $post ? "<a href='".route("admin_posts_edit",$post)."'>".e($post->title)."</a>" : "Article indisponible",
+            $model->created_at?->format('d/m/Y') ?? '—',
         ];
     }
 

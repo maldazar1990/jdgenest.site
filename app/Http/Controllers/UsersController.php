@@ -26,6 +26,13 @@ class UsersController extends Controller
      *
      * @return \Illuminate\Http\Response
      */
+    public function edit(Request $request, $id)
+    {
+        abort_unless((string) $request->user()->getKey() === (string) $id, 403);
+
+        return $this->current($request);
+    }
+
     public function current( Request $request )
     {
         $user =  auth()->user();
@@ -87,6 +94,7 @@ class UsersController extends Controller
     public function update(Request $request, $id)
     {
 
+        abort_unless((string) auth()->id() === (string) $id || auth()->user()->hasRole('admin'), 403);
         $user = Users::where( 'id', $id )->first();
 
         if (!$user) {
@@ -94,11 +102,7 @@ class UsersController extends Controller
         }
         $validator = Validator::make($request->all(), $this->rules($id,!empty($user->image_id)));
 
-        if ($validator->fails()) {
-            return redirect()->route('admin_user')
-                        ->withErrors($validator)
-                        ->withInput();
-        }
+        $validator->validate();
 
         if ( $request->image and $user->roles()->where("name","admin")->count() > 0 ) {
             Image::saveNewImage($request, $user);

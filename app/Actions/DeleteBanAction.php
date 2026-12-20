@@ -8,7 +8,7 @@ use App\Model;
 use LaravelViews\Actions\Action;
 use LaravelViews\Views\View;
 
-class deleteBanAction extends Action
+class DeleteBanAction extends Action
 {
     /**
      * Any title you want to be displayed

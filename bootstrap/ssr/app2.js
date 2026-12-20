@@ -1,4 +1,9 @@
+var __defProp = Object.defineProperty;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 import "@fortawesome/fontawesome-free/js/all.min.js";
+import { LitElement, html } from "lit";
+import axios from "axios";
 var top = "top";
 var bottom = "bottom";
 var right = "right";
@@ -549,10 +554,10 @@ function getWindowScrollBarX(element) {
 }
 function getViewportRect(element, strategy) {
   var win = getWindow(element);
-  var html = getDocumentElement(element);
+  var html2 = getDocumentElement(element);
   var visualViewport = win.visualViewport;
-  var width = html.clientWidth;
-  var height = html.clientHeight;
+  var width = html2.clientWidth;
+  var height = html2.clientHeight;
   var x = 0;
   var y = 0;
   if (visualViewport) {
@@ -573,15 +578,15 @@ function getViewportRect(element, strategy) {
 }
 function getDocumentRect(element) {
   var _element$ownerDocumen;
-  var html = getDocumentElement(element);
+  var html2 = getDocumentElement(element);
   var winScroll = getWindowScroll(element);
   var body = (_element$ownerDocumen = element.ownerDocument) == null ? void 0 : _element$ownerDocumen.body;
-  var width = max(html.scrollWidth, html.clientWidth, body ? body.scrollWidth : 0, body ? body.clientWidth : 0);
-  var height = max(html.scrollHeight, html.clientHeight, body ? body.scrollHeight : 0, body ? body.clientHeight : 0);
+  var width = max(html2.scrollWidth, html2.clientWidth, body ? body.scrollWidth : 0, body ? body.clientWidth : 0);
+  var height = max(html2.scrollHeight, html2.clientHeight, body ? body.scrollHeight : 0, body ? body.clientHeight : 0);
   var x = -winScroll.scrollLeft + getWindowScrollBarX(element);
   var y = -winScroll.scrollTop;
-  if (getComputedStyle$1(body || html).direction === "rtl") {
-    x += max(html.clientWidth, body ? body.clientWidth : 0) - width;
+  if (getComputedStyle$1(body || html2).direction === "rtl") {
+    x += max(html2.clientWidth, body ? body.clientWidth : 0) - width;
   }
   return {
     width,
@@ -5047,6 +5052,105 @@ class Toast extends BaseComponent {
 }
 enableDismissTrigger(Toast);
 defineJQueryPlugin(Toast);
+class CommentText extends LitElement {
+  static get properties() {
+    return {
+      content: { type: Object }
+    };
+  }
+  constructor(props) {
+    super(props);
+  }
+  render() {
+    console.log(this.content.value);
+    return html`
+        
+            <p slot="comment">${this.content.value}</p>
+        
+    `;
+  }
+}
+customElements.define("comment-text", CommentText);
+class Commentaire extends LitElement {
+  constructor() {
+    super();
+    this.commentlist = [];
+  }
+  render() {
+    return html`
+        <slot name="comment">
+
+          
+        </slot>
+        ${this.commentlist.map(
+      (post) => html`<comment-text .content=${post}>`
+    )}
+        <h2>Commentaire</h2>
+        <p>Vous pouvez laisser un commentaire</p>
+        <form @submit=${this.commentPost} class="">
+          <div class="form-group">
+              <label for="commentaire">Commentaire</label>
+              <textarea required class="form-control" id="commentaire" name="commentaire" rows="3" ></textarea>
+          </div>
+          <button type="submit"  class="btn btn-primary">Envoyer</button>
+        </form>
+    `;
+  }
+  commentPost(event) {
+    event.preventDefault();
+    let value = this.comment.value;
+    let submit = this.submit;
+    if (value !== "") {
+      this.commentlist = [
+        ...this.commentlist,
+        { value }
+      ];
+      this.comment.value = "";
+      submit.disabled = true;
+      axios.post(APIURI + "comment", {
+        patate: value,
+        id: this.id
+      }, {
+        headers: {
+          "Content-Type": "application/json"
+        }
+      }).then(function(response) {
+      }).catch(
+        function(error) {
+          console.log(error);
+        }
+      );
+      axios.get(APIURI + "comment/" + this.id).then((function(response) {
+        this.commentlist = [
+          ...this.commentlist,
+          response.comments.map(
+            (comment) => this.commentLis.exists()
+          )
+        ];
+      }).bind(this)).catch(
+        function(error) {
+          console.log(error);
+        }
+      );
+      setTimeout(function() {
+        submit.disabled = false;
+      }, 2e3);
+    }
+  }
+  get comment() {
+    var _a;
+    return ((_a = this.renderRoot) == null ? void 0 : _a.querySelector("#commentaire")) ?? null;
+  }
+  get submit() {
+    var _a;
+    return ((_a = this.renderRoot) == null ? void 0 : _a.querySelector("button[type='submit']")) ?? null;
+  }
+}
+__publicField(Commentaire, "properties", {
+  commentlist: { type: Object },
+  id: { type: Number }
+});
+customElements.define("comment-element", Commentaire);
 function cleanByTag(e) {
   let classOrder = this.dataset.class;
   e.target.classList.remove("bg-primary");

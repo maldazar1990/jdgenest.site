@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use RalphJSmit\Laravel\SEO\Support\SEOData;
 use Illuminate\Support\Facades\Mail;
-use Stevebauman\Hypertext\Transformer;
+use App\Http\Helpers\HelperGeneral;
 
 class PageController extends Controller
 {
@@ -41,7 +41,7 @@ class PageController extends Controller
         }
 
         $this->userInfo =Cache::rememberForever('userInfo',function(){
-            return Users::find(1)->first();
+            return Users::find(1) ?? new Users();
         });
   
         setlocale(LC_TIME,'fr_FR');
@@ -58,7 +58,7 @@ class PageController extends Controller
             'SEOData' => new SEOData(
                 title: "Vous voulez me contacter ?",
                 description: "J'aime ma job mais si je peux vous répondre à des questions ou vous aider, je le ferai avec plaisir.",
-                image: asset("images/".$this->userInfo->image."jpeg"),
+                image: $this->userInfo->image ? asset('images/'.$this->userInfo->image) : null,
                 author: $this->userInfo->name,
                 type: "website",
             ),
@@ -149,7 +149,7 @@ class PageController extends Controller
             'SEOData' => new SEOData(
                 title: "Bienvenue sur mon blog",
                 description: "Découvrez le blog de Jean-Daniel Genest, développeur et expert en cybersécurité. Articles sur la technologie, la sécurité informatique et des récits personnels captivants",
-                image: asset("images/".$this->userInfo->image),
+                image: $this->userInfo->image ? asset('images/'.$this->userInfo->image) : null,
                 author: $this->userInfo->name,
                 type: "website",
             ),
@@ -191,7 +191,7 @@ class PageController extends Controller
                 $image = asset(config("custom.default"));
             }
         } else {
-            if(Str::isUrl($post->image_url)){
+            if(Str::isUrl($post->image_url ?? '')){
                 $isUrl = true;
                 $image = $post->image_url;
             }
@@ -201,16 +201,12 @@ class PageController extends Controller
             return $post->comments()->get();
         });
 
-        $transformer = new Transformer();
-        $description = $transformer->toText($post->post);
+        $description = HelperGeneral::plainText($post->post);
 
         $ogimage = false;
-        if ($isUrl) {
-            $image = $image;
-        } else {
+        if (!$isUrl) {
             $localImage = public_path($post->GetBasicImage());
-            if(\file_exists($localImage)) {
-                $imageSize = getimagesize($localImage);
+            if (is_file($localImage) && ($imageSize = getimagesize($localImage))) {
                 $ogimage = [
                     'og:image:type' => mime_content_type($localImage),
                     'og:image:width' => $imageSize[0],
@@ -276,7 +272,7 @@ class PageController extends Controller
             'SEOData' => new SEOData(
                 title:  "En résumé",
                 description: "Le blog de Jean-Daniel Genest, développeur et expert en cybersécurité. Articles sur la technologie, la sécurité et des récits personnels captivants. Rejoignez-nous pour des discussions enrichissantes.",
-                image: asset("images/".$this->userInfo->image),
+                image: $this->userInfo->image ? asset('images/'.$this->userInfo->image) : null,
                 author: $this->userInfo->name,
                 type: "website",
                 

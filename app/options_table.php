@@ -33,6 +33,8 @@ use Illuminate\Support\Facades\Crypt;
 class options_table extends Model
 {
     use HasFactory;
+    public $timestamps = false;
+    protected $casts = ['created_at' => 'datetime'];
     protected $table = 'options_table';
     protected $fillable = ['option_name','option_value','type','options_id'];
 

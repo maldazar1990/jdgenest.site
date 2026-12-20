@@ -55,12 +55,8 @@ class InfosController extends Controller
     }
 
 
-    public function rules( $haveDateEnd = false,$image = false)
+    public function rules($image = false)
     {
-
-        if ( $haveDateEnd )
-            $rules["dateend"] = "date|after:datestart";
-
 
         $rules = [
 
@@ -68,6 +64,7 @@ class InfosController extends Controller
             'description' => "required",
             'link' => "required|max:255|url",
             "datestart" => "date",
+            "dateend" => "nullable|date|after_or_equal:datestart",
             "duree" => "min:0 | max:40",
 
             "image" => config("custom.rulesImage"),
@@ -91,13 +88,9 @@ class InfosController extends Controller
     public function store(Request $request)
     {
 
-        $validator = Validator::make($request->all(), $this->rules($request->exists("dateend")));
+        $validator = Validator::make($request->all(), $this->rules());
 
-        if ($validator->fails()) {
-            return redirect()->route("admin_infos_create")
-                ->withErrors($validator)
-                ->withInput();
-        }
+        $validator->validate();
 
         $infos = new Infos();
 
@@ -166,18 +159,14 @@ class InfosController extends Controller
     public function update(Request $request, $id)
     {
         $infos = Infos::where('id', $id)->first();
-        $validator = Validator::make($request->all(), $this->rules($request->exists("dateend"),!empty($infos->image_id)));
+        $validator = Validator::make($request->all(), $this->rules(!empty($infos->image_id)));
 
 
         if  ( !$infos ) {
             return redirect()->route('admin_infos');
         }
 
-        if ($validator->fails()) {
-            return redirect()->route("admin_infos_edit", $id)
-                ->withErrors($validator)
-                ->withInput();
-        }
+        $validator->validate();
 
         Image::saveNewImage($request, $infos);
         $infos->title = $request->input("title");

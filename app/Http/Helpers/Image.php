@@ -98,11 +98,11 @@ class  Image {
 
         $file = $request->file("image");
         $nameWithoutExtension = Str::slug(explode(".",$file->getClientOriginalName())[0],"_");
-        $name = $nameWithoutExtension.".".$file->getClientOriginalExtension();
+        $name = $nameWithoutExtension.".".$file->extension();
 
         if ( \App\Image::where("name",$nameWithoutExtension)->orWhere("file","like","%".$nameWithoutExtension."%")->exists() ) {
             $nameWithoutExtension = Str::slug($nameWithoutExtension."-".time(),"_");
-            $name = $nameWithoutExtension.".".$file->getClientOriginalExtension();
+            $name = $nameWithoutExtension.".".$file->extension();
         }
         
         $file->move(\storage_path("images/"), $name);

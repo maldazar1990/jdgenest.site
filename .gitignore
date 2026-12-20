@@ -1,4 +1,7 @@
 *.yaml
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!compose.yaml
 regexes-*.php
 /vendor/
 /node_modules/

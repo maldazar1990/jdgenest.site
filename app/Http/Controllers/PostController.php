@@ -57,7 +57,9 @@ class PostController extends Controller
             'title' => "required|max:70",
 
             "post" => "required|min:1000",
-            "tags" => "required",
+            "tags" => "required|array",
+            "imageid" => "nullable|integer|exists:image,id",
+            "imageUrl" => "nullable|url:http,https",
             "status"=>"required|in:0,1,2",
             "created_at" => "date|required",
 
@@ -80,17 +82,12 @@ class PostController extends Controller
      */
     public function store(Request $request)
     {
-        $rules = $this->rules(isset($request->imageid));
+        $rules = $this->rules($request->filled('imageid') || $request->filled('imageUrl'));
         $rules["title"] = $rules["title"] . "|unique:post,title";
 
         $validator = Validator::make($request->all(), $rules);
 
-        if ($validator->fails()) {
-
-            return redirect()->route('admin_posts_create')
-                ->withErrors($validator)
-                ->withInput();
-        }
+        $validator->validate();
         $post = new post();
 
         $this->saveImage($request,$post);
@@ -138,7 +135,7 @@ class PostController extends Controller
         $typeImage = 2;
         $image = "";
 
-        if ( $posts->imageClass() ) {
+        if ($posts->imageClass !== null) {
             if (Str::contains($posts->imageClass->file, 'images/')) {
                 $image = asset($posts->imageClass->file);
             } else {
@@ -147,9 +144,7 @@ class PostController extends Controller
 
             $typeImage = 1;
         } else if ( Str::isUrl($posts->image) ) {
-            if (HelperGeneral::urlValide($posts->image)) {
-                $image = $posts->image;
-            }
+            $image = $posts->image;
 
             $typeImage = 0;
         } else {
@@ -197,11 +192,7 @@ class PostController extends Controller
 
         $validator = Validator::make($request->all(), $this->rules(true));
         
-        if ($validator->fails()) {
-            return redirect()->route('admin_posts_edit', $id)
-                ->withErrors($validator)
-                ->withInput();
-        }
+        $validator->validate();
         
         $this->saveImage($request,$post);
         $post->title = $request->input("title");

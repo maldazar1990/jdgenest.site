@@ -2,7 +2,7 @@
     @php
         $tagId = (isset($tagId)) ? $tagId : null;
         if(Request::is('about')){
-            $tags = null;
+            $tags = [];
             foreach($userInfo->infos()->get() as $info){
                 foreach($info->tags()->groupBy("tags.id")->get() as $tag){
                     $tags[$tag->id] = $tag;

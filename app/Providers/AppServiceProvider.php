@@ -34,6 +34,10 @@ class AppServiceProvider extends ServiceProvider
             $this->app['request']->server->set('HTTP', true);
         }
         Schema::defaultStringLength(191);
+        \Livewire\Livewire::addPersistentMiddleware([
+            \App\Http\Middleware\Role::class,
+            ...app('router')->resolveMiddleware(config('firewall.all_middleware', [])),
+        ]);
 
     }
 
