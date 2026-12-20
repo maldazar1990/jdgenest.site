@@ -28,7 +28,8 @@ class OptionsController extends Controller
     public function rules (  ) {
         return [
 
-            'option_name' => "required|max:255 ",
+            'option_name' => "required|max:255",
+            "option_value" => "required|string",
 
         ];
     }
@@ -78,9 +79,7 @@ class OptionsController extends Controller
         $rules = $this->rules();
         $rules['option_name'] .= "|unique:options_table,option_name";
         $validator = Validator::make($request->all(), $rules);
-        if ($validator->fails()) {
-            return redirect()->back()->withErrors($validator)->withInput();
-        }
+        $validator->validate();
 
         $option = new options_table();
         $option->option_name = $request->option_name;
@@ -130,13 +129,12 @@ class OptionsController extends Controller
 
         $validator = Validator::make($request->all(), $this->rules());
 
-        if ($validator->fails()) {
-            return redirect()->back()->withErrors($validator)->withInput();
-        }
+        $validator->validate();
 
         $options->option_name = $request->option_name;
         $options->option_value = $request->option_value;
         $options->save();
+        Cache::forget('optionsArray');
 
         return redirect()->route('admin_options')->with('message', 'Option modifiée avec succès');
     }

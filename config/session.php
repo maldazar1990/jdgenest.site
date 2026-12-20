@@ -153,7 +153,7 @@ return [
     |
     */
 
-    'domain' => env("SESSION_DOMAIN","jdgenest.site"),
+    'domain' => env('SESSION_DOMAIN'),
 
     /*
     |--------------------------------------------------------------------------

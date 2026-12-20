@@ -1,8 +1,8 @@
-import '../../node_modules/bootstrap-5/';
+import 'bootstrap-5/dist/js/bootstrap.bundle.js';
 import '@fortawesome/fontawesome-free/js/all.min.js';
 import "./component/commentaire.js";
 
-const APIURI = 'https://'+window.location.host+'/api/';
+const APIURI = window.location.origin+'/api/';
 
 function cleanByTag (e) {
     let classOrder = this.dataset.class;

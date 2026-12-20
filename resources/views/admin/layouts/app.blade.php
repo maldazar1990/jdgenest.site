@@ -25,7 +25,7 @@
         <main class="
             vh-100
             @if(auth::check())
-                pt-3 pl-4 ml-auto col-xs-12 col-sm-8 col-lg-9 col-xl-10
+                pt-3 ps-4 ms-auto col-12 col-sm-8 col-lg-9 col-xl-10
             @else
                 d-flex w-100 h-100 p-3 mx-auto flex-column main-wrapper
             @endif
@@ -43,7 +43,8 @@
         </main>
     </div>
 </div>
-@laravelViewsScripts(laravel-views,livewire,alpine)
+@laravelViewsScripts(laravel-views)
+@livewireScripts
 </body>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.2.1/js/all.min.js" integrity="sha512-rpLlll167T5LJHwp0waJCh3ZRf7pO6IT1+LZOhAyP6phAirwchClbTZV3iqL3BMrVxIYRbzGTpli4rfxsCK6Vw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 </html>

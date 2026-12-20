@@ -144,17 +144,17 @@ if(Auth::user()->hasAnyRole(['admin'])){
 
 }
 @endphp
-<nav class="sidebar col-xs-12 col-sm-4 col-lg-3 col-xl-2 side-menu">
+<nav class="sidebar col-12 col-sm-4 col-lg-3 col-xl-2 side-menu">
     <h1 class="site-title"><a href="{{route("admin")}}"><em class="fa fa-rocket"></em>&nbsp;Admin</a>
     <a href="#menu-toggle" class="btn btn-default" id="menu-toggle" style="width:40px;"><em class="fa fa-bars"></em></a>
     <ul class="nav nav-pills flex-column sidebar-nav mt-4 nav flex-nowrap overflow-hidden" id="navgroup">
         @foreach($arrayNav as $nav)
             <li class="nav-item">
-                <a class="nav-link {{$nav["collapsed"]}} text-truncate" href="#{{$nav["id"]}}" data-toggle="collapse" data-target="#{{$nav["id"]}}">
+                <a class="nav-link {{$nav["collapsed"]}} text-truncate" href="#{{$nav["id"]}}" data-bs-toggle="collapse" data-bs-target="#{{$nav["id"]}}">
                     <em class="{{$nav["icon"]}}"></em>&nbsp;{{$nav["name"]}}
                 </a>
-                <div class="collapse {{$nav["isShow"]}}" id="{{$nav["id"]}}" aria-expanded="false" data-parent="#navgroup">
-                    <ul class="flex-column nav pl-4 ">
+                <div class="collapse {{$nav["isShow"]}}" id="{{$nav["id"]}}" aria-expanded="false" data-bs-parent="#navgroup">
+                    <ul class="flex-column nav ps-4 ">
                         @foreach($nav["links"] as $link)
                             <li class="nav-item">
                                 <a class="nav-link" href="{{$link["link"]}}">

@@ -1,26 +1,36 @@
 {
+  "_bootstrap.bundle-THTGPegr.js": {
+    "file": "assets/bootstrap.bundle-THTGPegr.js",
+    "name": "bootstrap.bundle"
+  },
   "resources/js/admin/app.js": {
-    "file": "assets/app-BjdyKqty.js",
+    "file": "assets/app-CXqGh6Xx.js",
     "name": "app",
     "src": "resources/js/admin/app.js",
     "isEntry": true,
+    "imports": [
+      "_bootstrap.bundle-THTGPegr.js"
+    ],
     "css": [
-      "assets/app-n3RKuqPu.css"
+      "assets/app-DVoSniZr.css"
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-BZZIiJee.js",
+    "file": "assets/app-DTiZa0qN.js",
     "name": "app",
     "src": "resources/js/app.js",
-    "isEntry": true
+    "isEntry": true,
+    "imports": [
+      "_bootstrap.bundle-THTGPegr.js"
+    ]
   },
   "resources/sass/admin/app.scss": {
-    "file": "assets/app-CR8mBqx2.css",
+    "file": "assets/app-BVhTHTAn.css",
     "src": "resources/sass/admin/app.scss",
     "isEntry": true
   },
   "resources/sass/app.scss": {
-    "file": "assets/app-Rd4OX6Nh.css",
+    "file": "assets/app-CdHNW1dC.css",
     "src": "resources/sass/app.scss",
     "isEntry": true
   }

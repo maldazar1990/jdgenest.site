@@ -47,6 +47,9 @@ class TestFuzzBlock
     public function handle(Request $request, Closure $next): Response
     {
         $ip = $request->ip();
+        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return $next($request);
+        }
         $publicIp = Cache::remember("publicIp", 60*60*24, function () {
             $curl = curl_init();
 
@@ -66,9 +69,9 @@ class TestFuzzBlock
 
             $ip = json_decode($output, true);
 
-            return $ip['origin'];
+            return $ip['origin'] ?? null;
         });
-        if ( (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) and $ip != $publicIp ) {
+        if ($ip != $publicIp) {
             if ( $request->isMethod("GET") and !$request->ajax() ) {
                 if (Cache::has("url")) {
                     $urls = Cache::get("url");

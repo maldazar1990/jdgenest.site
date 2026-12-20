@@ -84,7 +84,7 @@ return [
     */
 
     'prefix' => '',
-    'domain' => env("APP_DOMAIN","jdgenest.site"),
+    'domain' => env('APP_DOMAIN'),
 
     /*
     |--------------------------------------------------------------------------

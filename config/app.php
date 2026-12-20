@@ -12,7 +12,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME'),
+    'name' => env('APP_NAME', 'JDGenest'),
 
     /*
     |--------------------------------------------------------------------------
@@ -51,9 +51,9 @@ return [
     |
     */
 
-    'url' => env('APP_URL',),
+    'url' => env('APP_URL', 'http://localhost'),
 
-    'asset_url' => env('ASSET_URL',"//jdgenest.site"),
+    'asset_url' => env('ASSET_URL'),
 
     "google_analytics" => env("GOOGLE_ANALYTICS_ID",""),
 
@@ -81,7 +81,7 @@ return [
     |
     */
 
-    'locale' => env("LOCAL"),
+    'locale' => env("LOCAL", "fr"),
 
     /*
     |--------------------------------------------------------------------------
@@ -94,7 +94,7 @@ return [
     |
     */
 
-    'fallback_locale' => env("LOCAL"),
+    'fallback_locale' => env("LOCAL", "fr"),
 
     /*
     |--------------------------------------------------------------------------
@@ -120,7 +120,7 @@ return [
     |
     */
 
-    'key' => "8984B69A69BCD4FC98385D5E37183521",
+    'key' => env('APP_KEY'),
 
     'cipher' => 'AES-256-CBC',
 
@@ -174,9 +174,7 @@ return [
         // App\Providers\BroadcastServiceProvider::class,
         App\Providers\EventServiceProvider::class,
         App\Providers\RouteServiceProvider::class,
-        Barryvdh\Debugbar\ServiceProvider::class,
         shweshi\OpenGraph\Providers\OpenGraphProvider::class,
-        Barryvdh\LaravelIdeHelper\IdeHelperServiceProvider::class,
         App\Providers\FortifyServiceProvider::class,
         \Spatie\Feed\FeedServiceProvider::class,
 

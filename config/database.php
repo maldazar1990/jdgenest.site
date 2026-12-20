@@ -37,15 +37,15 @@ return [
 
         'sqlite' => [
             'driver' => 'sqlite',
-            'database' => database_path('homestead.sqlite'),
+            'database' => env('DB_DATABASE', database_path('homestead.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
         ],
 	'mysql' => [
             'driver' => 'mysql',
             'url' => '',
-            'host' => "localhost",
-            'port' => 3306,
+            'host' => env('DB_HOST', 'localhost'),
+            'port' => env('DB_PORT', 3306),
             'database' => env('DB_DATABASE', "jdgenest"),
             'username' => env('DB_USERNAME', "jdgenest"),
             'password' => env('DB_PASSWORD'),
@@ -57,7 +57,7 @@ return [
             'strict' => false,
             'engine' => 'InnoDB',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                Pdo\Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
         ],
 

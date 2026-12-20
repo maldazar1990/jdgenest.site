@@ -1,3 +1,4 @@
 tests/ export-ignore
 .travis.yml export-ignore
 phpunit.xml.dist export-ignore
+docker/*.sh text eol=lf

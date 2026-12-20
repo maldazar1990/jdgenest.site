@@ -3,9 +3,8 @@
 namespace App\Http\Livewire;
 
 use App\options_table;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Schema;
 use LaravelViews\Facades\Header;
-use LaravelViews\Facades\UI;
 use LaravelViews\Views\TableView;
 use LaravelViews\Views\Traits\WithAlerts;
 class ConfigView extends TableView
@@ -18,34 +17,31 @@ class ConfigView extends TableView
     protected $paginate = 10;
     public $searchBy = ["option_name"];
 
-        /**
-         * Sets the headers of the table as you want to be displayed
-         *
-         * @return array<string> Array of headers
-         */
-        public function headers(): array
-        {
-            return [
-                "Nom",
-                "Valeur",
-                Header::title("Date de création")->sortBy("created_at"),
-            ];
+    public function headers(): array
+    {
+        $columns = ['Nom', 'Valeur'];
+        if (Schema::hasColumn('options_table', 'created_at')) {
+            $columns[] = Header::title('Date de création')->sortBy('created_at');
         }
 
+        return $columns;
+    }
 
-        public function row($model): array
-        {
-            return [
-                $model->option_name,
-                $model->option_value,
-                $model->created_at->format("d/m/Y"),
-            ];
+    public function row($model): array
+    {
+        $values = [$model->option_name, $model->option_value];
+        if (array_key_exists('created_at', $model->getAttributes())) {
+            $values[] = $model->created_at?->format('d/m/Y') ?? '';
         }
-    
-        public function ActionsByRow(){
-            return [
-                new \App\Actions\UpdateConfigAction,
-                new \App\Actions\DeleteConfigAction,
-            ];
-        }
+
+        return $values;
+    }
+
+    public function actionsByRow()
+    {
+        return [
+            new \App\Actions\UpdateConfigAction,
+            new \App\Actions\DeleteConfigAction,
+        ];
+    }
 }

@@ -80,11 +80,7 @@ class TagsController extends Controller
 
         $validator = Validator::make($request->all(), $this->rules());
 
-        if ($validator->fails()) {
-            return redirect()->route('admin_tags_create')
-                        ->withErrors($validator)
-                        ->withInput();
-        }
+        $validator->validate();
 
         $tags = new Tags;
         $tags->title = $request->input("title");
@@ -135,11 +131,7 @@ class TagsController extends Controller
 
         $validator = Validator::make($request->all(), $this->rules());
 
-        if ($validator->fails()) {
-            return redirect()->route('admin_tags_edit', $id)
-                        ->withErrors($validator)
-                        ->withInput();
-        }
+        $validator->validate();
 
         $tags->title = $request->input("title");
         foreach ($tags->posts()->get() as $post) {

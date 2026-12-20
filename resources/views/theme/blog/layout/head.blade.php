@@ -1,4 +1,5 @@
 <head lang="{{config("app.locale")}}">
+@production
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7KD2V1XCQF"></script>
 <script>
@@ -8,6 +9,7 @@
 
   gtag('config', 'G-7KD2V1XCQF');
 </script>
+@endproduction
     @php
     $titleWebsite = config("app.name");
 
