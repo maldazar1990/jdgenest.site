@@ -4,7 +4,6 @@ namespace App\Http\Livewire;
 
 use App\Actions\DeleteMessageAction;
 use App\Contact;
-use Illuminate\Support\Facades\Crypt;
 use LaravelViews\Views\DetailView;
 
 class MessageDetailView extends DetailView
@@ -17,12 +16,7 @@ class MessageDetailView extends DetailView
      */
     public function detail($model)
     {
-        return [
-            'Nom' =>Crypt::decryptString($model->name),
-            'Email' => Crypt::decryptString($model->email),
-            'Message' => $model->text,
-            'Date' => $model->created_at->format("d/m/Y"),
-        ];
+        return [view('admin.message', ['message' => $model])->render()];
     }
 
     public function actions() {

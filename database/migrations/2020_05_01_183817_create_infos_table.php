@@ -20,8 +20,6 @@ class CreateInfosTable extends Migration
             $table->string('description')->nullable();
             $table->string('link')->nullable();
             $table->string('date')->nullable();
-            $table->unsignedBigInteger('details_id');
-            $table->foreign('details_id')->references('id')->on('details');
         });
     }
 

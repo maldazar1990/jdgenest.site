@@ -2,7 +2,7 @@
 
 namespace App;
 
-use App\Http\Helpers\HelperGeneral;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Crypt;
@@ -34,25 +34,26 @@ class Contact extends Model
     use HasFactory;
     protected $table='contact';
 
-    public function email ()  {
-        return \Attribute::make(
-            get: fn ($value) => Crypt::decryptString(HelperGeneral::sanitize($value)),
-            set: fn ($value) => Crypt::encryptString(HelperGeneral::sanitize($value)),
-        );
+    public function displayName(): string
+    {
+        return $this->displayField($this->name);
     }
 
-    public function name ()  {
-        return \Attribute::make(
-            get: fn ($value) => Crypt::decryptString(HelperGeneral::sanitize($value)),
-            set: fn ($value) => Crypt::encryptString(HelperGeneral::sanitize($value)),
-        );
+    public function displayEmail(): string
+    {
+        return $this->displayField($this->email);
     }
 
-    public function text ()  {
-        return \Attribute::make(
-            get: fn ($value) => Crypt::decryptString(HelperGeneral::sanitize($value)),
-            set: fn ($value) => Crypt::encryptString(HelperGeneral::sanitize($value)),
-        );
-    }
+    private function displayField(?string $value): string
+    {
+        if ($value === null || $value === '') {
+            return '—';
+        }
 
+        try {
+            return Crypt::decryptString($value);
+        } catch (DecryptException) {
+            return 'Indisponible';
+        }
+    }
 }

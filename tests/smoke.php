@@ -30,7 +30,10 @@ $app->make(Illuminate\Contracts\Http\Kernel::class);
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 function checkResult(bool $ok, string $name): void {
-    if (!$ok) throw new RuntimeException($name);
+    if (!$ok) {
+        fwrite(STDERR, "ÉCHEC $name\n");
+        exit(1);
+    }
     echo "OK $name\n";
 }
 checkResult(config('database.default') === 'sqlite' && config('database.connections.sqlite.database') === ':memory:' && !config('database.connections.sqlite.url'), 'SQLite en mémoire');
@@ -43,6 +46,41 @@ $guest = $kernel->handle(Illuminate\Http\Request::create('/admin/tags/create'));
 checkResult($guest->isRedirect(route('admin_login')), 'redirection visiteur');
 auth()->login($user);
 checkResult($user->hasRole('admin'), 'rôles');
+
+function checkDashboard($kernel, Users $user, string $key): void {
+    $response = $kernel->handle(Illuminate\Http\Request::create('/adminhome'));
+    checkResult($response->isOk() && str_contains($response->getContent(), 'Dashboard'),
+        "tableau de bord avec $key (HTTP ".$response->status().')');
+    $admin = App\Role::where('name', 'admin')->firstOrFail();
+    checkResult($admin->users()->whereKey($user->getKey())->exists(), "relation inverse avec $key");
+}
+
+$sample = App\Contact::forceCreate([
+    'name' => Illuminate\Support\Facades\Crypt::encryptString('Exemple'),
+    'email' => Illuminate\Support\Facades\Crypt::encryptString('demo@example.invalid'),
+    'text' => "Bonjour test avec retour\nFin de lecture <b>test</b>",
+]);
+$legacy = App\Contact::forceCreate(['name'=>null, 'email'=>'illisible', 'text'=>'Archive']);
+foreach (['/admin/message', '/admin/message/show/'.$legacy->id, '/admin/message/show/'.$sample->id] as $path) {
+    $page = $kernel->handle(Illuminate\Http\Request::create($path));
+    checkResult($page->isOk(), "$path HTTP ".$page->status());
+    if ($path === '/admin/message') {
+        checkResult(str_contains($page->getContent(), 'Voir le message'), 'lien de lecture');
+    } elseif (str_ends_with($path, '/'.$sample->id)) {
+        checkResult(str_contains($page->getContent(), 'Retour aux messages') && str_contains($page->getContent(), 'Fin de lecture &lt;b&gt;test&lt;/b&gt;'), 'message complet et échappé');
+    }
+    $expected = str_ends_with($path, '/'.$sample->id) ? 'demo@example.invalid' : 'Indisponible';
+    checkResult(str_contains($page->getContent(), $expected), "affichage $path");
+}
+
+checkDashboard($kernel, $user, 'user_id');
+// Reproduce the legacy schema in this in-memory SQLite database only.
+Schema::table('role_users', fn ($table) => $table->renameColumn('user_id', 'users_id'));
+Illuminate\Support\Once::flush();
+checkDashboard($kernel, $user, 'users_id');
+checkResult($user->hasRole('admin'), 'droits sur le schéma historique');
+Schema::table('role_users', fn ($table) => $table->renameColumn('users_id', 'user_id'));
+Illuminate\Support\Once::flush();
 
 foreach (glob('app/Http/Livewire/*.php') as $file) {
     checkResult(class_exists('App\\Http\\Livewire\\'.basename($file, '.php')), basename($file));
@@ -121,6 +159,37 @@ saveForm($postForm, [
     'status'=>'1', 'created_at'=>'2026-01-01', 'imageid'=>$picture->id,
 ]);
 checkResult(App\post::where('title','Article de test')->firstOrFail()->tags()->count() === 1, 'article avec tag');
+$article = App\post::firstOrFail();
+$info = App\Infos::forceCreate(['title'=>'Exemple','users_id'=>$user->id,'type'=>'exp','datestart'=>'2020-01-01','link'=>'https://example.invalid','description'=>'Test']);
+$pages = [
+    '/admin/user/edit/'.$user->id,
+    '/admin/posts', '/admin/posts/'.$article->id, '/admin/tags/'.$existing->id,
+    '/admin/files', '/admin/infos', '/admin/infos/create', '/admin/infos/'.$info->id,
+    '/admin/options', '/admin/options/create', '/admin/options/'.App\options_table::firstOrFail()->id,
+    '/admin/comment', '/admin/comment/'.$article->id, '/admin/ipban',
+];
+foreach ($pages as $uri) {
+    $page = $kernel->handle(Illuminate\Http\Request::create($uri));
+    checkResult($page->isOk(), "$uri HTTP ".$page->status());
+}
+for ($i = 0; $i < 11; ++$i) {
+    $sample->replicate()->save();
+    $info->replicate()->forceFill(['title'=>'Test '.$i])->save();
+    $existing->replicate()->forceFill(['title'=>'Tag pagination '.$i])->save();
+    $legacyPost = $article->replicate();
+    $legacyPost->forceFill(['slug'=>null, 'title'=>'Archive '.$i, 'status'=>1])->save();
+}
+foreach (['/admin/posts', '/admin/posts/'.$legacyPost->id, '/admin/posts?page=2', '/admin/message', '/admin/tags', '/admin/infos'] as $uri) {
+    $response = $kernel->handle(Illuminate\Http\Request::create($uri));
+    checkResult($response->isOk(), "Pagination et historique $uri HTTP ".$response->status());
+}
+$legacyPost->forceFill(['status'=>0])->save();
+cache()->forget('url');
+checkResult($kernel->handle(Illuminate\Http\Request::create('/post/'.$legacyPost->id))->isOk(), 'lecture publique par identifiant');
+$article->forceFill(['image_id'=>null, 'status'=>0])->save();
+checkResult($kernel->handle(Illuminate\Http\Request::create('/admin/posts/'.$article->id))->isOk(), 'article sans image');
+checkResult($kernel->handle(Illuminate\Http\Request::create('/admin/message/show/99999'))->isRedirect(route('admin_msg')), 'message introuvable');
+checkResult($kernel->handle(Illuminate\Http\Request::create('/admin/user/edit/99999'))->status() === 403, 'profil tiers interdit');
 $user->removeRole('admin');
 $user->addRole('user');
 try {
@@ -130,12 +199,14 @@ try {
     checkResult($e->getStatusCode() === 403, 'refus après changement de rôle');
 }
 
+checkResult($kernel->handle(Illuminate\Http\Request::create('/admin/message/show/'.$sample->id))->status() === 403, 'lecture interdite hors administration');
+
 foreach (['nom','linkedin','gitlab','simple_presentation'] as $name) {
     App\options_table::create(['option_name'=>$name, 'option_value'=>'Exemple']);
 }
 cache()->forget('optionsArray');
 $kernel = app(Illuminate\Contracts\Http\Kernel::class);
-foreach (['/admin/tags/create','/admin/posts/create','/admin/user','/admin/files/create','/admin/tags','/login','/contact','/about','/'] as $uri) {
+foreach (['/admin/tags/create','/admin/posts/create','/admin/user','/admin/files/create','/admin/tags','/archive','/archive/'.$existing->id,'/post/'.$article->slug,'/login','/contact','/about','/'] as $uri) {
     $request = Illuminate\Http\Request::create($uri);
     $response = $kernel->handle($request);
     checkResult($response->status() === 200, 'GET '.$uri.' HTTP '.$response->status());

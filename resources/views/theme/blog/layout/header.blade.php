@@ -9,7 +9,7 @@
         $userInfo = \App\Users::find(1);
     }
     @endphp
-    <h1 id="titlewebsite" class="blog-name pt-lg-4 mb-0"><a class="no-text-decoration header-text" style="z-index:1" href="{{route("default")}}">{{$options['nom']}}</a></h1>
+    <h1 id="titlewebsite" class="blog-name pt-lg-4 mb-0"><a class="no-text-decoration header-text" style="z-index:1" href="{{route("default")}}">{{$options['nom'] ?? config('app.name')}}</a></h1>
 
     <nav class="navbar navbar-expand-lg navbar-dark" >
 
@@ -23,10 +23,18 @@
             <div class="profile-section pt-3 pt-lg-0">
                 @include("toolbox.image", ['modelWithImage' => $userInfo,"class" => "profile-image mb-3 rounded-circle mx-auto img-cover","size"=>"small"])
 
-                <div class="bio mb-3">{{$options["simple_presentation"]}}</div><!--//bio-->
+                <div class="bio mb-3">{{$options["simple_presentation"] ?? ''}}</div><!--//bio-->
                 <ul class="social-list list-inline py-3 mx-auto">
-                    <li class="list-inline-item"><a href="{{$options["linkedin"]}}"><i class="fab fa-linkedin-in fa-fw"></i></a></li>
-                    <li class="list-inline-item"><a href="{{$options['gitlab']}}"><i class="fab fa-github-alt fa-fw"></i></a></li>
+                    @if (!empty($options['linkedin']))
+
+                        <li class="list-inline-item"><a href="{{$options["linkedin"]}}"><i class="fab fa-linkedin-in fa-fw"></i></a></li>
+
+                    @endif
+                    @if (!empty($options['gitlab']))
+
+                        <li class="list-inline-item"><a href="{{$options['gitlab']}}"><i class="fab fa-github-alt fa-fw"></i></a></li>
+
+                    @endif
                     <li class="list-inline-item"><a rel="alternate" type="application/atom+xml" title="News" href="/feed"><i class="fa fa-rss"></i></a></li>
 
                 </ul><!--//social-list-->

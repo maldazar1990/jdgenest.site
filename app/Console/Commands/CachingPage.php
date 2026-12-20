@@ -32,7 +32,7 @@ class CachingPage extends Command
     public function handle()
     {
         foreach( \App\post::where('status',0)->get() as $post ) {
-            $slug = $post->slug;
+            $slug = $post->publicRouteKey();
             $response = Http::get(route("post", $slug));
             echo "Caching post: ".$slug."\n";
             echo "Status: ".$response->status()."\n";

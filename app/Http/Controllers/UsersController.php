@@ -26,6 +26,13 @@ class UsersController extends Controller
      *
      * @return \Illuminate\Http\Response
      */
+    public function edit(Request $request, $id)
+    {
+        abort_unless((string) $request->user()->getKey() === (string) $id, 403);
+
+        return $this->current($request);
+    }
+
     public function current( Request $request )
     {
         $user =  auth()->user();

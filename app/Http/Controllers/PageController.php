@@ -191,7 +191,7 @@ class PageController extends Controller
                 $image = asset(config("custom.default"));
             }
         } else {
-            if(Str::isUrl($post->image_url)){
+            if(Str::isUrl($post->image_url ?? '')){
                 $isUrl = true;
                 $image = $post->image_url;
             }
@@ -204,12 +204,9 @@ class PageController extends Controller
         $description = HelperGeneral::plainText($post->post);
 
         $ogimage = false;
-        if ($isUrl) {
-            $image = $image;
-        } else {
+        if (!$isUrl) {
             $localImage = public_path($post->GetBasicImage());
-            if(\file_exists($localImage)) {
-                $imageSize = getimagesize($localImage);
+            if (is_file($localImage) && ($imageSize = getimagesize($localImage))) {
                 $ogimage = [
                     'og:image:type' => mime_content_type($localImage),
                     'og:image:width' => $imageSize[0],
@@ -339,7 +336,7 @@ class PageController extends Controller
             'patate.max' => 'Le champ doit être inférieur à 1024 caractères',
         ]);
         if ($validator->fails()) {
-            return Redirect::route('post',post::find($id)->slug)->withErrors($validator)->withInput();
+            return Redirect::route('post',post::findOrFail($id)->publicRouteKey())->withErrors($validator)->withInput();
         }
 
         $comment = new Comment();
@@ -351,7 +348,7 @@ class PageController extends Controller
         Cache::delete("post_comments_".$id);
         dispatch(new SendEmailBasicJob(env("MAIL_PERSO_EMAIL"),"Fuck un commentaire","mail.notif",''));
 
-        return Redirect::to(route('post',post::find($id)->slug)."#comment");
+        return Redirect::to(route('post',post::findOrFail($id)->publicRouteKey())."#comment");
     }
 
 

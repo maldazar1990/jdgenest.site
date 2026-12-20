@@ -9,7 +9,7 @@ trait HasRoles
 {
     public function roles()
     {
-        return $this->belongsToMany(Role::class);
+        return $this->belongsToMany(Role::class, 'role_users', Role::userPivotKey(), 'role_id');
     }
 
     public function hasRole($role): bool

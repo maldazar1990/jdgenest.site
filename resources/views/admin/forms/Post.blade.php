@@ -15,7 +15,7 @@
                 $asset = null;
                 if(isset($model)) {
                     $image = \App\Image::find($model->image_id);
-                    $asset = asset($image->file);
+                    $asset = $image ? asset($image->file) : asset(config('custom.default'));
                 }
             @endphp
 

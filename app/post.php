@@ -60,6 +60,11 @@ class post extends Model  implements Feedable
 {
     protected $table = "post";
     use GetImage;
+    public function publicRouteKey(): string
+    {
+        return filled($this->slug) ? $this->slug : (string) $this->getKey();
+    }
+
     public function toFeedItem(): FeedItem
     {
         return FeedItem::create([
@@ -67,7 +72,7 @@ class post extends Model  implements Feedable
             'title' => $this->title,
             'summary' => HelperGeneral::getFirstWordFromText($this->post),
             'updated' => $this->updated_at,
-            'link' => route("post",["slug" => $this->slug]),
+            'link' => route("post",["slug" => $this->publicRouteKey()]),
             'authorName' => $this->user->name,
         ]);
     }

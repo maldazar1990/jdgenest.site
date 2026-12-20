@@ -135,7 +135,7 @@ class PostController extends Controller
         $typeImage = 2;
         $image = "";
 
-        if ( $posts->imageClass() ) {
+        if ($posts->imageClass !== null) {
             if (Str::contains($posts->imageClass->file, 'images/')) {
                 $image = asset($posts->imageClass->file);
             } else {
@@ -144,9 +144,7 @@ class PostController extends Controller
 
             $typeImage = 1;
         } else if ( Str::isUrl($posts->image) ) {
-            if (HelperGeneral::urlValide($posts->image)) {
-                $image = $posts->image;
-            }
+            $image = $posts->image;
 
             $typeImage = 0;
         } else {
@@ -264,7 +262,7 @@ class PostController extends Controller
                 ->get()->toArray();
 
             foreach  ( $posts as &$post ) {
-                $post["link"] =route("post", $post['slug']);
+                $post["link"] =route("post", filled($post['slug']) ? $post['slug'] : $post['id']);
                 $post["value"] = $post["title"];
                 unset($post["slug"]);
                 unset($post["title"]);

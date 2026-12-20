@@ -78,7 +78,7 @@ class TestFuzzBlock
                 } else {
                     $urls = collect();
                     foreach( \App\post::where('status',0)->get() as $post ) {
-                        $urls->add( route("post", $post->slug));
+                        $urls->add( route("post", $post->publicRouteKey()));
 
 
                     }

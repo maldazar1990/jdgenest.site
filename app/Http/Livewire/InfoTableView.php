@@ -39,7 +39,7 @@ class InfoTableView extends TableView
     {
         return [
             $model->title,
-            $model->created_at->format("d/m/Y"),
+            $model->created_at?->format('d/m/Y') ?? '—',
 
         ];
     }
