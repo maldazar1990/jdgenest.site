@@ -1,0 +1,17 @@
+services:
+  site:
+    secrets: !override [db_password, redis_password]
+    tmpfs:
+      - /run/key:uid=33,gid=33,mode=0700
+    environment:
+      WINDOWS_KEY: "1"
+      FIREWALL_ENABLED: "false"
+      LOG_CHANNEL: "null"
+      MAIL_MAILER: array
+    volumes:
+      - ./environnement/receive-key.php:/usr/local/bin/receive-key.php:ro
+      - ./code/app:/srv/site/app:ro
+      - ./code/config:/srv/site/config:ro
+      - ./code/routes:/srv/site/routes:ro
+      - ./code/resources/views:/srv/site/resources/views:ro
+      - ./environnement/dev.ini:/usr/local/etc/php/conf.d/zzz-dev.ini:ro

@@ -1,4 +1,4 @@
-tests/ export-ignore
+code/tests/ export-ignore
 .travis.yml export-ignore
-phpunit.xml.dist export-ignore
-docker/*.sh text eol=lf
+code/phpunit.xml.dist export-ignore
+environnement/*.sh text eol=lf

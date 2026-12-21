@@ -1,0 +1,7 @@
+name: jdgenest-dev
+include:
+  - path:
+      - ./environnement/services.yml
+      - ./environnement/dev.yml
+    project_directory: .
+    env_file: ./environnement/dev.defaults

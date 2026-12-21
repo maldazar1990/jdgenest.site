@@ -1,0 +1,5 @@
+MARIADB_DATABASE=jdgenest
+MARIADB_USER=jdgenest
+MARIADB_PASSWORD_FILE=/run/secrets/db_password
+MARIADB_ROOT_PASSWORD_FILE=/run/secrets/db_root
+MARIADB_ROOT_HOST=localhost

@@ -1,0 +1,4 @@
+﻿[mcp_servers.laravel-boost]
+command = "C:/Users/jdgen/AppData/Local/JDGenestLocal/php86/php.exe"
+args = ["environnement/boost-mcp.php"]
+enabled = true

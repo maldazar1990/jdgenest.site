@@ -1,22 +1,24 @@
 *.yaml
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
-!compose.yaml
+!docker-compose.yml
+!environnement/dev.yml
+!environnement/services.yml
 regexes-*.php
-/vendor/
-/node_modules/
+/code/vendor/
+/code/node_modules/
 _runtime_components.json
 SCRATCH.md
 COMMIT_MSG.aim.txt
 .phpunit.cache/
 .phpunit.result.cache
-/public/images/
-/public_html/images/
+/code/public/images/
+/code/public_html/images/
 _ide_helper_models.php
 npm-debug.log.*
 .idea
 phpunit.xml
-/database/homestead.sqlite
+/code/database/homestead.sqlite
 identifier.sqlite
 package-lock.json
 # Files used to upload zips for early access folks
@@ -52,7 +54,7 @@ npm-debug.log.*
 # Built Visual Studio Code Extensions
 *.vsix
 
-/vendor/
+/code/vendor/
 node_modules/
 npm-debug.log
 yarn-error.log
@@ -74,8 +76,8 @@ Homestead.json
 /.vagrant
 .phpunit.result.cache
 /.npm
-/ressources/images/
-/storage/
+/code/ressources/images/
+/code/storage/
 
 *.save
 *.save.*
@@ -85,3 +87,13 @@ _ide_helper_models.*
 .vscode
 identifier.sqlite
 .cache.json
+
+/environnement/.secrets/
+/code/.env*
+/code/storage/
+/code/public/images/
+/code/vendor/
+!environnement/async.yml
+
+/code/vendor.preboost/
+/code/boost-mcp-cache/

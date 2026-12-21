@@ -1,0 +1,54 @@
+# Optional overlay for Linux. Use each profile only after retiring its previous runner.
+x-background: &background
+  image: jdgenest-site:${RELEASE:?RELEASE requis}
+  restart: unless-stopped
+  init: true
+  depends_on:
+    db: {condition: service_healthy}
+    redis: {condition: service_healthy}
+  networks: [backend, frontend]
+  env_file: ./environnement/laravel.defaults
+  secrets: [app_key, db_password, redis_password]
+  volumes:
+    - storage:/srv/site/storage
+    - images:/srv/site/public/images
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-runtime: &runtime
+  APP_ENV: ${SITE_ENV:-production}
+  APP_URL: ${SITE_URL:?SITE_URL requis}
+  MAIL_MAILER: ${SITE_MAILER:-array}
+  LOG_CHANNEL: operations
+  CACHE_DRIVER: ${CACHE_DRIVER:-redis}
+  QUEUE_CONNECTION: ${QUEUE_CONNECTION:-database}
+  DB_QUEUE: ${DB_QUEUE:-default}
+  DB_QUEUE_RETRY_AFTER: ${DB_QUEUE_RETRY_AFTER:-120}
+
+services:
+  worker:
+    <<: *background
+    profiles: [worker]
+    stop_grace_period: ${WORKER_GRACE:-110s}
+    environment:
+      <<: *runtime
+      LOG_LEVEL: ${WORKER_LOG_LEVEL:-info}
+      WORKER_TIMEOUT: ${WORKER_TIMEOUT:-90}
+      WORKER_MEMORY: ${WORKER_MEMORY:-192}
+      WORKER_TRIES: ${WORKER_TRIES:-3}
+      WORKER_BACKOFF: ${WORKER_BACKOFF:-15}
+      WORKER_MAX_JOBS: ${WORKER_MAX_JOBS:-500}
+      WORKER_MAX_TIME: ${WORKER_MAX_TIME:-3600}
+      WORKER_QUEUES: ${WORKER_QUEUES:-default}
+    command: ["sh", "/usr/local/bin/queue-worker"]
+  scheduler:
+    <<: *background
+    profiles: [scheduler]
+    environment:
+      <<: *runtime
+      LOG_LEVEL: info
+    stop_grace_period: 5m
+    command: ["php", "artisan", "schedule:work", "--quiet", "--no-interaction"]

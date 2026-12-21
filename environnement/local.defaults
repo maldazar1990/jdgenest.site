@@ -1,0 +1,7 @@
+STACK_NAME=jdgenest-review
+RELEASE=review
+SITE_ENV=local
+SITE_URL=http://127.0.0.1:8086
+SECURE_COOKIE=false
+SECRET_DIR=./environnement/.secrets
+HTTP_PORT=8086

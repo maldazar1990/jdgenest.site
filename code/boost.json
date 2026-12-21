@@ -1,0 +1,14 @@
+{
+    "cloud": false,
+    "guidelines": false,
+    "mcp": false,
+    "nightwatch": false,
+    "sail": false,
+    "skills": [
+        "infer-conventions",
+        "deploying-to-cloud",
+        "fortify-development",
+        "laravel-best-practices",
+        "testing-best-practices"
+    ]
+}
