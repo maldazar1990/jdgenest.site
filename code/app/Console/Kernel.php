@@ -30,7 +30,7 @@ class Kernel extends ConsoleKernel
 
     protected function schedule(Schedule $schedule): void
     {
-        // Keep scheduler locks separate from the application cache flushed by editors.
+        // Keep scheduler locks durable and separate from the evictable application cache.
         if (config('cache.default') === 'redis') {
             $schedule->useCache('scheduler');
         }

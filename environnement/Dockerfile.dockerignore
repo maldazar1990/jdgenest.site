@@ -29,6 +29,7 @@ environnement/**
 !code/public/vendor/livewire/manifest.json
 !code/public/front/js/app.js
 !environnement/worker.sh
+!environnement/health.php
 !environnement/start.sh
 **/.env*
 **/*.sqlite*

@@ -73,9 +73,10 @@ return [
         ],
 
         'scheduler' => [
-            'driver' => 'redis',
-            'connection' => 'default',
-            'lock_connection' => 'default',
+            'driver' => 'database',
+            'table' => 'scheduler_cache',
+            'lock_table' => 'scheduler_cache_locks',
+            'connection' => null,
         ],
 
         'redis' => [

@@ -1,5 +1,7 @@
 # Développement Docker de jdgenest.site
 
+Les commandes disponibles sont répertoriées dans [docs/commandes.md](../docs/commandes.md). Pour une aide rapide, lancer `.\environnement\site.ps1 help` sous Windows ou `bash environnement/site.sh help` sous Linux et macOS. Les anciennes commandes restent utilisables.
+
 ## Paramètres et tâches de fond
 
 Docker Compose lit les paramètres non sensibles du fichier indiqué par `--env-file`. Pour Linux ou macOS, copier `environnement/production.example` dans un fichier privé hors du dépôt et ajuster le nom du projet, l'URL, les limites et le chemin des secrets. Ce fichier est utilisé par Compose pour l'interpolation. L'environnement des conteneurs est défini par `services.yml` et `laravel.defaults`. Le fichier Laravel `code/.env` n'est pas copié dans l'image Docker. Laravel lit néanmoins les variables transmises au processus.
@@ -59,6 +61,47 @@ docker compose exec site sh /usr/local/bin/site-start php artisan --version
 Les réglages de mémoire et de concurrence sont des valeurs de départ. Les ajuster en fonction de la RAM disponible, du pic mémoire par processus et du trafic mesuré.
 
 ## Sauvegarde et retour arrière
+
+Les scripts Bash `backup.sh` et `restore-isolated.sh` sont préparés pour
+Linux et macOS. Depuis la racine, fournir un fichier Compose privé et un
+nouveau dossier de sauvegarde, puis restaurer dans un projet Docker distinct.
+Sous Windows, ils ont aussi été testés avec Git Bash et des données synthétiques.
+
+```bash
+bash environnement/backup.sh /chemin/prive/site.defaults /chemin/nouvelle-sauvegarde
+bash environnement/restore-isolated.sh /chemin/prive/site.defaults /chemin/nouvelle-sauvegarde
+```
+
+Le premier script exige que MariaDB et le service site fonctionnent. Il crée un
+dump transactionnel, archive images et storage, contrôle la lisibilité et
+produit des empreintes SHA-256. La base et les fichiers sont copiés
+successivement. Il faut donc une fenêtre sans écriture pour obtenir une
+sauvegarde cohérente entre eux. Ne pas modifier de services de production sans
+autorisation. La clé Laravel est à sauvegarder séparément. Les archives
+peuvent contenir des données privées et des secrets placés dans storage. Leur
+accès et leur transfert doivent être protégés. La liste de contrôle SHA-256
+détecte une corruption accidentelle, elle ne garantit pas l'authenticité des
+archives.
+
+Le second script accepte seulement des archives fiables produites par cette
+procédure. Il contrôle les trois empreintes attendues, refuse les chemins
+absolus, les remontées de répertoire, les liens et les types spéciaux, puis
+crée un projet et trois volumes neufs. Il importe la base et les fichiers sans
+lancer le site ou le scheduler. Les volumes de restauration sont conservés.
+Une vérification applicative reste nécessaire. Ces scripts n'ont pas été
+validés sur les données existantes ni sur un serveur de production.
+
+Le cache Redis reste volatile. Les verrous du scheduler passent par les tables
+MariaDB dédiées `scheduler_cache` et `scheduler_cache_locks`. La migration
+`2026_12_20_000002_create_scheduler_cache_tables.php` est additive. Elle a été
+testée sur MariaDB synthétique et doit être revue et exécutée avant d'activer
+le nouveau scheduler sur une installation existante. Aucune migration n'est
+lancée automatiquement au démarrage.
+
+Les services communs prévoient une rotation Docker locale de cinq fichiers de
+10 Mo. Le contrôle de santé PHP vérifie le port FPM, MariaDB et Redis sans
+afficher leurs données. Ces changements nécessitent la reconstruction de
+l'image et la recréation des services lors d'une mise en service ultérieure.
 
 La migration du 20 décembre 2026 a transféré les données et les images de la version Windows dans des volumes indépendants. Les exports de contrôle des lignes MariaDB correspondent octet par octet. Les empreintes des chemins et du contenu des images correspondent également. Aucune migration du schéma historique n’a été lancée sur les données transférées.
 

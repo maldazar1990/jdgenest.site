@@ -15,7 +15,7 @@ try {
         [IO.File]::Copy((Join-Path $PWD $name),$dest)
     }
     New-Item -ItemType Directory "$context/environnement" | Out-Null
-    foreach ($name in 'Dockerfile','Dockerfile.dockerignore','nginx.conf','php.ini','pool.conf','start.sh','worker.sh') {
+    foreach ($name in 'Dockerfile','Dockerfile.dockerignore','nginx.conf','php.ini','pool.conf','start.sh','worker.sh','health.php') {
         Copy-Item -LiteralPath "environnement/$name" -Destination "$context/environnement/"
     }
     foreach ($target in 'site','web') {

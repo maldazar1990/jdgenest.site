@@ -46,6 +46,7 @@ RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && chown -R www-data:www-data bootstrap/cache storage public/images
 USER www-data
 COPY environnement/worker.sh /usr/local/bin/queue-worker
+COPY environnement/health.php /srv/site/health.php
 COPY environnement/start.sh /usr/local/bin/site-start
 ENTRYPOINT ["sh","/usr/local/bin/site-start"]
 CMD ["php-fpm","-F"]

@@ -1,6 +1,12 @@
 name: ${STACK_NAME:-jdgenest-dev}
+x-logging: &default-logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "5"
 services:
   db:
+    logging: *default-logging
     image: mariadb:11.8@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
     restart: unless-stopped
     env_file: ./environnement/mariadb.defaults
@@ -22,6 +28,7 @@ services:
       retries: 20
       start_period: 20s
   redis:
+    logging: *default-logging
     image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     restart: unless-stopped
     secrets: [redis_password]
@@ -35,6 +42,7 @@ services:
       timeout: 3s
       retries: 10
   site:
+    logging: *default-logging
     image: jdgenest-site:${RELEASE:?RELEASE requis}
     build:
       context: .
@@ -64,11 +72,13 @@ services:
       - storage:/srv/site/storage
       - images:/srv/site/public/images
     healthcheck:
-      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1',9000) ? 0 : 1);"]
-      interval: 10s
-      timeout: 3s
+      test: ["CMD", "sh", "/usr/local/bin/site-start", "php", "/srv/site/health.php"]
+      interval: 30s
+      timeout: 10s
       retries: 5
+      start_period: 30s
   web:
+    logging: *default-logging
     image: jdgenest-web:${RELEASE:?RELEASE requis}
     build:
       context: .
