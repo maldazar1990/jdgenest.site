@@ -2,7 +2,7 @@
 
 // Exclusively for a new, disposable Compose project.
 umask(0077);
-$dir = __DIR__.'/.secrets';
+$dir = dirname(__DIR__).'/.secrets';
 if (file_exists($dir) || is_link($dir) || !mkdir($dir, 0700)) {
     throw new RuntimeException('Local secrets directory already exists or cannot be created.');
 }

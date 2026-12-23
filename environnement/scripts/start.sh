@@ -12,4 +12,8 @@ done
 export APP_KEY="$(cat "$key")"
 export DB_PASSWORD="$(cat /run/secrets/db_password)"
 export REDIS_PASSWORD="$(cat /run/secrets/redis_password)"
+if [ -f /run/secrets/mail_password ]; then
+    test -s /run/secrets/mail_password || exit 1
+    export MAIL_PASSWORD="$(cat /run/secrets/mail_password)"
+fi
 exec "$@"

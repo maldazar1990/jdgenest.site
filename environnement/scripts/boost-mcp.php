@@ -1,7 +1,7 @@
 <?php
 
 // Dedicated local MCP process. Never load the application's environment or data.
-$base = dirname(__DIR__).'/code';
+$base = dirname(__DIR__, 2).'/code';
 $runtime = sys_get_temp_dir().'/jdgenest-boost-mcp';
 $cache = $base.'/boost-mcp-cache';
 if ((!is_dir($cache) && !mkdir($cache, 0700, true)) || is_link($cache)) {

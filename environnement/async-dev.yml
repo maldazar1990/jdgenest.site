@@ -5,25 +5,25 @@ services:
     environment:
       WINDOWS_KEY: "1"
       FIREWALL_ENABLED: "false"
-      MAIL_MAILER: array
+      MAIL_MAILER: ${MAIL_MAILER:-${SITE_MAILER:-array}}
     volumes:
-      - ./environnement/receive-key.php:/usr/local/bin/receive-key.php:ro
+      - ./environnement/scripts/receive-key.php:/usr/local/bin/receive-key.php:ro
       - ./code/app:/srv/site/app:ro
       - ./code/config:/srv/site/config:ro
       - ./code/routes:/srv/site/routes:ro
       - ./code/resources/views:/srv/site/resources/views:ro
-      - ./environnement/dev.ini:/usr/local/etc/php/conf.d/zzz-dev.ini:ro
+      - ./environnement/config/dev.ini:/usr/local/etc/php/conf.d/zzz-dev.ini:ro
   scheduler:
     secrets: !override [db_password, redis_password]
     tmpfs: ["/run/key:uid=33,gid=33,mode=0700"]
     environment:
       WINDOWS_KEY: "1"
       FIREWALL_ENABLED: "false"
-      MAIL_MAILER: array
+      MAIL_MAILER: ${MAIL_MAILER:-${SITE_MAILER:-array}}
     volumes:
-      - ./environnement/receive-key.php:/usr/local/bin/receive-key.php:ro
+      - ./environnement/scripts/receive-key.php:/usr/local/bin/receive-key.php:ro
       - ./code/app:/srv/site/app:ro
       - ./code/config:/srv/site/config:ro
       - ./code/routes:/srv/site/routes:ro
       - ./code/resources/views:/srv/site/resources/views:ro
-      - ./environnement/dev.ini:/usr/local/etc/php/conf.d/zzz-dev.ini:ro
+      - ./environnement/config/dev.ini:/usr/local/etc/php/conf.d/zzz-dev.ini:ro
