@@ -8,8 +8,10 @@ liste effective d'Artisan, utiliser `php artisan list` dans l'application.
 
 | Action | Effet |
 | --- | --- |
+| `init` | Crée `.env` s'il est absent et indique les prérequis. |
 | `config` | Vérifie la configuration Compose. |
-| `build` | Construit les images, sans démarrer les services. |
+| `install` | Valide la configuration, construit les images et démarre les services. |
+| `update` | Vérifie l'arbre Git et sa branche distante, récupère les changements en avance rapide, puis reconstruit et actualise les services communs. |
 | `start` | Démarre le site et ses dépendances. |
 | `stop` | Arrête tous les services, y compris worker et scheduler. |
 | `restart` | Redémarre le site et le serveur web. |
@@ -17,6 +19,10 @@ liste effective d'Artisan, utiliser `php artisan list` dans l'application.
 | `logs` | Affiche les 100 dernières lignes des services. |
 | `worker`, `scheduler` | Démarre la tâche choisie. |
 | `stop-worker`, `stop-scheduler` | Arrête la tâche choisie. |
+
+L'ancienne commande `build` reste disponible pour construire les images sans démarrer les services.
+
+`update` exige une branche suivie et un arbre sans modifications locales ; elle refuse une branche détachée ou une mise à jour qui ne serait pas en avance rapide. Elle reconstruit Composer et pnpm selon les fichiers de verrouillage récupérés, sans choisir automatiquement de nouvelles versions. Prévoir une sauvegarde vérifiée avant toute mise à jour d'une installation contenant des données. Les migrations et le redémarrage du worker ou du scheduler restent distincts.
 
 Sous Windows, `.\environnement\site.ps1 status` utilise la configuration
 locale. Un fichier explicite est accepté en second argument, par exemple
@@ -47,7 +53,7 @@ actives avant son lancement.
 
 ## Linux et macOS
 
-Copier le modèle `environnement/production.example` dans un fichier privé et
+Copier le modèle `environnement/config/production.example` dans un fichier privé et
 le personnaliser. Fournir séparément les fichiers de secrets et la base voulue.
 Le nom du projet et l'URL doivent désigner la cible prévue. L'exemple suivant
 utilise `/etc/jdgenest/site.defaults` comme chemin à adapter.

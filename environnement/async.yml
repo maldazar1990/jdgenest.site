@@ -7,7 +7,7 @@ x-background: &background
     db: {condition: service_healthy}
     redis: {condition: service_healthy}
   networks: [backend, frontend]
-  env_file: ./environnement/laravel.defaults
+  env_file: ./environnement/config/laravel.defaults
   secrets: [app_key, db_password, redis_password]
   volumes:
     - storage:/srv/site/storage
@@ -21,7 +21,7 @@ x-background: &background
 x-runtime: &runtime
   APP_ENV: ${SITE_ENV:-production}
   APP_URL: ${SITE_URL:?SITE_URL requis}
-  MAIL_MAILER: ${SITE_MAILER:-array}
+  MAIL_MAILER: ${MAIL_MAILER:-${SITE_MAILER:-array}}
   LOG_CHANNEL: operations
   CACHE_DRIVER: ${CACHE_DRIVER:-redis}
   QUEUE_CONNECTION: ${QUEUE_CONNECTION:-database}

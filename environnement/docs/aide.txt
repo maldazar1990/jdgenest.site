@@ -14,9 +14,11 @@ Linux ou macOS
   bash environnement/site.sh ACTION /chemin/site.defaults
 
 Actions
+  init            Créer .env si absent et vérifier les prérequis
   config          Valider la configuration Compose
-  build           Construire les images
+  install         Valider, construire les images et démarrer les services
   start           Démarrer le site et les services communs
+  update          Actualiser Git en avance rapide, reconstruire et démarrer
   stop            Arrêter les services et les tâches de fond
   restart         Redémarrer le site et le serveur web
   status          Afficher l'état de tous les services
@@ -27,7 +29,7 @@ Actions
   stop-scheduler  Arrêter le planificateur
 
 Les anciennes commandes restent disponibles. Le fichier de paramètres Unix
-se base sur environnement/production.example. Consulter docs/commandes.md
+se base sur environnement/config/production.example. Consulter docs/commandes.md
 pour les prérequis, les limites et les commandes Artisan.
 
 Sauvegarde et restauration isolée, depuis Bash

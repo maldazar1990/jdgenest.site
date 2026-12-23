@@ -94,6 +94,10 @@ identifier.sqlite
 /code/public/images/
 /code/vendor/
 !environnement/async.yml
+!environnement/async-dev.yml
+!environnement/config/mail-secret.yml
+!environnement/config/mail-secret-async.yml
+!/.env.example
 
 /code/vendor.preboost/
 /code/boost-mcp-cache/

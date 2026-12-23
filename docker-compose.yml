@@ -1,7 +1,150 @@
-name: jdgenest-dev
-include:
-  - path:
-      - ./environnement/services.yml
-      - ./environnement/dev.yml
-    project_directory: .
-    env_file: ./environnement/dev.defaults
+name: ${STACK_NAME:-jdgenest}
+x-logging: &default-logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "5"
+services:
+  db:
+    logging: *default-logging
+    image: mariadb:11.8@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
+    restart: unless-stopped
+    env_file: ./environnement/config/mariadb.defaults
+    environment:
+      MARIADB_DATABASE: ${DB_DATABASE:-jdgenest}
+      MARIADB_USER: ${DB_USERNAME:-jdgenest}
+    secrets: [db_password, db_root]
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=${INNODB_POOL:-256M}
+      - --innodb-log-file-size=64M
+      - --innodb-flush-log-at-trx-commit=1
+      - --max-connections=50
+      - --skip-name-resolve
+    volumes: [database:/var/lib/mysql]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+  redis:
+    logging: *default-logging
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    restart: unless-stopped
+    secrets: [redis_password]
+    networks: [backend]
+    tmpfs: [/run/cache]
+    volumes: [./environnement/scripts/redis.sh:/redis.sh:ro]
+    command: ["sh", "/redis.sh", "${REDIS_MEMORY:-128mb}"]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/secrets/redis_password) redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  site:
+    logging: *default-logging
+    image: jdgenest-site:${RELEASE:-dev}
+    build:
+      context: .
+      dockerfile: environnement/Dockerfile
+      target: site
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    networks: [backend, frontend]
+
+    environment:
+
+      APP_NAME: ${APP_NAME:-JDGenest}
+      APP_HOST: ${APP_HOST:-}
+      APP_DOMAIN: ${APP_DOMAIN:-null}
+      APP_DESCRIPTION: ${APP_DESCRIPTION:-}
+      ASSET_URL: ${ASSET_URL:-null}
+      LOCAL: ${LOCAL:-fr}
+      LOCAL_COMPLETE: ${LOCAL_COMPLETE:-fr_CA}
+      GOOGLE_ANALYTICS_ID: ${GOOGLE_ANALYTICS_ID:-}
+      VIEW_COMPILED_PATH: /srv/site/bootstrap/cache/views
+      DB_CONNECTION: ${DB_CONNECTION:-mysql}
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_DATABASE: ${DB_DATABASE:-jdgenest}
+      DB_USERNAME: ${DB_USERNAME:-jdgenest}
+      REDIS_CLIENT: ${REDIS_CLIENT:-predis}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_DB: ${REDIS_DB:-0}
+      REDIS_CACHE_DB: ${REDIS_CACHE_DB:-1}
+      SESSION_DOMAIN: ${SESSION_DOMAIN:-null}
+      SESSION_ENCRYPT: "${SESSION_ENCRYPT:-false}"
+      SESSION_HTTP_ONLY: "${SESSION_HTTP_ONLY:-true}"
+      SESSION_SAME_SITE: ${SESSION_SAME_SITE:-null}
+      BROADCAST_DRIVER: ${BROADCAST_DRIVER:-null}
+      FILESYSTEM_DRIVER: ${FILESYSTEM_DRIVER:-local}
+      MAIL_HOST: ${MAIL_HOST:-smtp.mailgun.org}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-tls}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hello@example.com}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-JDGenest}
+      MAIL_PERSO: ${MAIL_PERSO:-}
+      MAIL_PERSO_EMAIL: ${MAIL_PERSO_EMAIL:-}
+      MAIL_PERSO_NAME: ${MAIL_PERSO_NAME:-}
+      FIREWALL_EMAIL_FROM: ${FIREWALL_EMAIL_FROM:-jdgenest19@gmail.com}
+      FIREWALL_EMAIL_TO: ${FIREWALL_EMAIL_TO:-jdgenest@icloud.com}
+      FIREWALL_WHITELIST: ${FIREWALL_WHITELIST:-127.0.0.1}
+      APP_ENV: ${SITE_ENV:-production}
+      APP_DEBUG: "${APP_DEBUG:-false}"
+      APP_URL: ${SITE_URL:-http://127.0.0.1:8000}
+      SESSION_SECURE_COOKIE: "${SECURE_COOKIE:-true}"
+      MAIL_MAILER: ${MAIL_MAILER:-${SITE_MAILER:-array}}
+      CACHE_DRIVER: ${CACHE_DRIVER:-redis}
+      SESSION_DRIVER: ${SESSION_DRIVER:-file}
+      SESSION_LIFETIME: ${SESSION_LIFETIME:-120}
+      QUEUE_CONNECTION: ${QUEUE_CONNECTION:-database}
+      DB_QUEUE: ${DB_QUEUE:-default}
+      DB_QUEUE_RETRY_AFTER: ${DB_QUEUE_RETRY_AFTER:-120}
+      LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
+    secrets: [app_key, db_password, redis_password]
+    volumes:
+      - storage:/srv/site/storage
+      - images:/srv/site/public/images
+    healthcheck:
+      test: ["CMD", "sh", "/usr/local/bin/site-start", "php", "/srv/site/health.php"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+  web:
+    logging: *default-logging
+    image: jdgenest-web:${RELEASE:-dev}
+    build:
+      context: .
+      dockerfile: environnement/Dockerfile
+      target: web
+    restart: unless-stopped
+    networks: [frontend]
+    depends_on:
+      site: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/fpm-ping | grep -qx pong"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+    ports: ["127.0.0.1:${HTTP_PORT:-8000}:8080"]
+    volumes: [images:/srv/site/public/images:ro]
+networks:
+  frontend: {}
+  backend: {internal: true}
+volumes:
+  database: {}
+  storage: {}
+  images: {}
+secrets:
+  app_key: {file: "${SECRET_DIR:?SECRET_DIR requis}/app_key"}
+  db_password: {file: "${SECRET_DIR}/db_password"}
+  db_root: {file: "${SECRET_DIR}/db_root"}
+  redis_password: {file: "${SECRET_DIR}/redis_password"}

@@ -1,7 +1,7 @@
 # Développement
 
-Depuis la racine Git, `.\environnement\demarrer.ps1` lance la dev Docker Windows existante. `docker compose ps` vérifie son état. `.\environnement\demarrer.ps1 -Build` reconstruit les images locales. Les commandes supposent Docker Desktop Linux et les secrets déjà initialisés. Voir [guide opérationnel](../environnement/README.md).
+Depuis la racine Git, `.\environnement\demarrer.ps1` lance la dev Docker Windows existante. `.\jdgenest.ps1 status` vérifie son état. `.\environnement\demarrer.ps1 -Build` reconstruit les images locales. Les commandes supposent Docker Desktop Linux et les secrets déjà initialisés. Le modèle `.env.example` centralise les paramètres non sensibles ; les commandes `jdgenest` et les secrets sont décrits dans le [guide opérationnel](../environnement/README.md).
 
 Les sources PHP, Blade, routes et configuration sont dans `code/`. Les montages de développement sont en lecture seule dans `environnement/dev.yml`. Les changements PHP et Blade sont visibles dans le conteneur, les dépendances et assets nécessitent une reconstruction. Conserver les conventions existantes et la compatibilité Linux sensible à la casse.
 
-Les scripts Bash généraux d'installation et d'import multiplateformes sont envisagés, leur présence et leur couverture doivent être vérifiées avant utilisation. Ne pas utiliser un script historique sans vérifier ses chemins après déplacement du dépôt dans `code/`. Voir [tests](testing.md).
+Les lanceurs d'administration existent pour PowerShell et Bash. Les scripts de sauvegarde et de restauration isolée utilisent Bash. Voir [tests](testing.md) et le guide pour leurs limites.
