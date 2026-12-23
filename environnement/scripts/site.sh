@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
-cd "$root"
 if [[ ${1:-} == help || ${1:-} == --help || ${1:-} == -h ]]; then
-    cat environnement/docs/aide.txt
+    cat "$root/environnement/docs/aide.txt"
     exit 0
 fi
 if [[ $# -ne 2 ]]; then
@@ -22,6 +21,7 @@ if [[ ! -f "$settings_arg" ]]; then
     exit 64
 fi
 settings="$(cd -- "$(dirname -- "$settings_arg")" && pwd)/$(basename -- "$settings_arg")"
+cd "$root"
 compose=(docker compose --project-directory "$root" --env-file "$settings" -f docker-compose.yml)
 async=(-f environnement/async.yml)
 if [[ ${JDGENEST_MAIL_SECRET:-0} == 1 ]]; then
@@ -30,6 +30,23 @@ if [[ ${JDGENEST_MAIL_SECRET:-0} == 1 ]]; then
 fi
 case "$action" in
     config) "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet ;;
+    doctor)
+        bash "$root/environnement/scripts/init.sh" "$settings"
+        "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
+        "${compose[@]}" ps
+        "${compose[@]}" exec -T site sh /usr/local/bin/site-start php /srv/site/health.php
+        "${compose[@]}" exec -T web wget -qO /dev/null http://127.0.0.1:8080/fpm-ping
+        echo 'Laravel, PHP-FPM, MariaDB, Redis et Nginx répondent.' ;;
+    apply)
+        bash "$root/environnement/scripts/init.sh" "$settings"
+        "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
+        running="$("${compose[@]}" "${async[@]}" --profile worker --profile scheduler ps --status running --services)"
+        "${compose[@]}" up -d --wait --no-build site web
+        for service in worker scheduler; do
+            if grep -qx "$service" <<< "$running"; then
+                "${compose[@]}" "${async[@]}" --profile "$service" up -d --no-build "$service"
+            fi
+        done ;;
     build) "${compose[@]}" build site web ;;
     install)
         bash "$root/environnement/init.sh" "$settings"
@@ -37,7 +54,7 @@ case "$action" in
         "${compose[@]}" build site web
         "${compose[@]}" up -d --wait --no-build site web
         printf '%s\n' 'Installation des services terminée. Aucune migration de base de données n’a été exécutée.' ;;
-    start) "${compose[@]}" up -d --wait --build site web ;;
+    start) "${compose[@]}" up -d --wait --no-build site web ;;
     update)
         git symbolic-ref --quiet HEAD >/dev/null || { echo 'Une branche Git active est requise.' >&2; exit 1; }
         changes=$(git status --porcelain --untracked-files=all) || { echo 'État Git illisible.' >&2; exit 1; }

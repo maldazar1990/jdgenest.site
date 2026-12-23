@@ -108,6 +108,9 @@ services:
       DB_QUEUE: ${DB_QUEUE:-default}
       DB_QUEUE_RETRY_AFTER: ${DB_QUEUE_RETRY_AFTER:-120}
       LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
+      PHP_MEMORY_LIMIT: ${PHP_MEMORY_LIMIT:-256M}
+      PHP_MAX_CHILDREN: ${PHP_MAX_CHILDREN:-6}
+      OPCACHE_MEMORY: ${OPCACHE_MEMORY:-128}
     secrets: [app_key, db_password, redis_password]
     volumes:
       - storage:/srv/site/storage

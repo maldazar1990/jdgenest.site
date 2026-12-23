@@ -1,12 +1,13 @@
 param(
     [Parameter(Position=0)]
-    [ValidateSet('help','config','build','install','start','update','stop','restart','status','logs','worker','scheduler','stop-worker','stop-scheduler')]
+    [ValidateSet('help','config','doctor','apply','build','install','start','update','stop','restart','status','logs','worker','scheduler','stop-worker','stop-scheduler')]
     [string]$Action = 'help',
     [Parameter(Position=1)]
     [string]$Config
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$resolvedConfig = if ([string]::IsNullOrWhiteSpace($Config)) { $null } else { (Resolve-Path -LiteralPath $Config -ErrorAction Stop).Path }
 Push-Location $root
 try {
     if ($Action -eq 'help') {
@@ -19,13 +20,44 @@ try {
         if (Test-Path -LiteralPath '.env') { $compose += @('--env-file','.env') }
         $compose += @('-p','jdgenest-dev','-f','docker-compose.yml','-f','environnement/dev.yml','-f','environnement/async.yml','-f','environnement/async-dev.yml')
     } else {
-        $settings = (Resolve-Path -LiteralPath $Config -ErrorAction Stop).Path
+        $settings = $resolvedConfig
         $compose = @('compose','--project-directory','.','--env-file',$settings,
             '-f','docker-compose.yml','-f','environnement/async.yml')
     }
     if ($env:JDGENEST_MAIL_SECRET -eq '1') { $compose += @('-f','environnement/config/mail-secret.yml','-f','environnement/config/mail-secret-async.yml') }
     switch ($Action) {
         'config' { docker @compose --profile worker --profile scheduler config --quiet }
+        { $_ -in 'doctor','apply' } {
+            if ($isLocal) {
+                if (-not (Test-Path -LiteralPath '.env' -PathType Leaf)) { throw 'Exécuter jdgenest init avant cette commande.' }
+                & "$PSScriptRoot\init.ps1"
+            } else { & "$PSScriptRoot\init.ps1" $settings }
+            if ($LASTEXITCODE) { throw 'Prérequis invalides.' }
+            docker @compose --profile worker --profile scheduler config --quiet
+            if ($LASTEXITCODE) { throw 'Configuration Compose invalide.' }
+            if ($Action -eq 'doctor') {
+                docker @compose --profile worker --profile scheduler ps
+                if ($LASTEXITCODE) { throw 'Statut Docker indisponible.' }
+                docker @compose exec -T site sh /usr/local/bin/site-start php /srv/site/health.php
+                if ($LASTEXITCODE) { throw 'Contrôle Laravel, MariaDB ou Redis échoué.' }
+                docker @compose exec -T web wget -qO /dev/null http://127.0.0.1:8080/fpm-ping
+                if ($LASTEXITCODE) { throw 'Contrôle Nginx échoué.' }
+                Write-Output 'Laravel, PHP-FPM, MariaDB, Redis et Nginx répondent.'
+            } else {
+                $running = @(docker @compose --profile worker --profile scheduler ps --status running --services)
+                if ($LASTEXITCODE) { throw 'Services indisponibles.' }
+                if ($isLocal) { & "$PSScriptRoot\demarrer.ps1" }
+                else { docker @compose up -d --wait --no-build site web }
+                if ($LASTEXITCODE) { throw 'Application de la configuration impossible.' }
+                foreach ($service in @('worker','scheduler')) {
+                    if ($running -contains $service) {
+                        if ($isLocal) { & "$PSScriptRoot\demarrer-taches.ps1" -Service $service }
+                        else { docker @compose --profile $service up -d --no-build $service }
+                        if ($LASTEXITCODE) { throw "Actualisation impossible : $service" }
+                    }
+                }
+            }
+        }
         'build' {
             if ($isLocal) { & "$PSScriptRoot\construire.ps1" }
             else { docker @compose build site web }
@@ -51,7 +83,7 @@ try {
         }
         'start' {
             if ($isLocal) { & "$PSScriptRoot\demarrer.ps1" }
-            else { docker @compose up -d --wait --build site web }
+            else { docker @compose up -d --wait --no-build site web }
         }
         'update' {
             git symbolic-ref --quiet HEAD | Out-Null

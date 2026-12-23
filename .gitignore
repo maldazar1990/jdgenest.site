@@ -89,6 +89,7 @@ identifier.sqlite
 .cache.json
 
 /environnement/.secrets/
+/secrets/
 /code/.env*
 /code/storage/
 /code/public/images/

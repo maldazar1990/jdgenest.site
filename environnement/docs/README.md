@@ -4,6 +4,12 @@ Les commandes disponibles sont répertoriées dans [docs/commandes.md](../../doc
 
 ## Paramètres et tâches de fond
 
+Les paramètres Docker et Laravel se modifient dans `.env`. `PHP_MEMORY_LIMIT`, `PHP_MAX_CHILDREN`, `OPCACHE_MEMORY`, `INNODB_POOL` et `REDIS_MEMORY` permettent aussi de régler les limites PHP, MariaDB et Redis. Conserver les valeurs du modèle tant que les performances n'ont pas été mesurées. Les paramètres FPM doivent rester compatibles avec ses limites de processus de réserve.
+
+Sur un serveur neuf, renseigner `SECRET_DIR` vers un nouveau dossier privé dont le parent existe, puis exécuter `jdgenest init --fresh`. Cette commande requiert OpenSSL et refuse de générer des secrets si les volumes du projet ou le dossier de secrets existent déjà. `jdgenest init --migration` vérifie les secrets fournis, notamment la clé Laravel originale. Sous PowerShell, les deux modes de préparation serveur exigent un fichier de configuration explicite. Pour SMTP, fournir séparément le secret `mail_password` si le mode SMTP authentifié est activé.
+
+`jdgenest doctor` vérifie la configuration et les services démarrés. `jdgenest apply` recrée les services concernés par la configuration modifiée avec les images disponibles, y compris les profils de tâches déjà actifs. Une modification des identifiants d'une MariaDB existante nécessite toujours une procédure distincte. Après une modification du Dockerfile ou des fichiers PHP INI/FPM intégrés aux images, exécuter `install` pour reconstruire les images.
+
 Le modèle racine `.env.example` regroupe les paramètres non sensibles Laravel. Copier ce modèle dans `.env`, ignoré par Git, et l'adapter, notamment `SITE_URL` et `SECRET_DIR` sur serveur. Le `docker-compose.yml` racine expose les variables dans `services.site.environment` et les remplit depuis ce `.env`. Sous Windows, les lanceurs appliquent la surcharge `dev.yml`, qui préserve le démarrage protégé et les volumes de développement. `code/.env` n'est pas copié dans l'image.
 
 L'exemple utilise le domaine public et des cookies sécurisés : adapter ces choix avant de le lancer localement. La session en base nécessite une table de sessions existante ; aucun script ne la crée automatiquement. Le profil Windows garde `SITE_ENV=local` et désactive le pare-feu dans son conteneur. `LOCAL_COMPLETE` est transmis mais n'est actuellement pas utilisé par la configuration Laravel. Le transport de test `MAIL_MAILER=array` n'envoie aucun courriel.
@@ -11,6 +17,8 @@ L'exemple utilise le domaine public et des cookies sécurisés : adapter ces cho
 Les secrets `app_key`, `db_password`, `db_root` et `redis_password` restent des fichiers distincts dans `SECRET_DIR` ; sur Windows la clé Laravel utilise toujours DPAPI. Pour SMTP authentifié, ajouter un fichier privé `mail_password` dans ce dossier, sélectionner `MAIL_MAILER=smtp`, puis définir `JDGENEST_MAIL_SECRET=1` dans le terminal avant d'utiliser les scripts d'administration. Ce réglage ajoute les montages uniquement aux services concernés ; reconstruire l'image pour inclure la lecture du secret, puis recréer les conteneurs concernés. Les adresses et le nom d'utilisateur ne sont pas des secrets Docker. Ne pas mettre de mot de passe dans `.env`. Les modifications d'identifiants MariaDB dans `.env` ne modifient pas les comptes d'un volume déjà initialisé.
 
 Les commandes racine `jdgenest.ps1` et `jdgenest.sh` utilisent les scripts existants. Pour installer la fonction `jdgenest` dans le profil utilisateur, exécuter `./installer-jdgenest.ps1` sous PowerShell ou `bash installer-jdgenest.sh` sous Bash/zsh, puis ouvrir un nouveau terminal. `jdgenest init` crée `.env` à partir du modèle uniquement s'il est absent, puis contrôle Docker, Compose, la configuration et la présence des fichiers de secrets non vides, sans lire leur contenu. Il échoue si un prérequis manque ; il ne peut pas garantir la validité des secrets ni leur lisibilité par le conteneur. Ensuite, `jdgenest install` répète ces contrôles, valide les profils Compose, construit les images et démarre les services ; `jdgenest status`, `jdgenest logs` et `jdgenest help` restent disponibles. Sous Linux/macOS, `.env` est utilisé par défaut s'il existe ; on peut aussi fournir un fichier : `jdgenest install /chemin/prive/site.defaults`. L'installation de la fonction modifie uniquement le profil du shell courant et refuse une configuration déjà marquée.
+
+Pour vérifier une configuration serveur existante, utiliser `jdgenest init FICHIER`. Artisan accepte `jdgenest artisan --env-file FICHIER list` sur les deux systèmes. Sans fichier explicite, PowerShell cible la dev Windows et Bash utilise le `.env` racine du serveur. Sur Windows, employer PowerShell pour la clé DPAPI : Git Bash utilise le profil serveur.
 
 Organisation : `.env.example` décrit les réglages à personnaliser ; `environnement/config/` contient les paramètres et surcharges Compose ; `environnement/scripts/` regroupe les scripts internes ; les scripts historiques conservent leurs chemins pour rester compatibles. Les secrets restent hors de cette arborescence.
 
@@ -39,7 +47,7 @@ Le profil Windows de développement charge sa clé dans un système de fichiers 
 
 Le dossier `code/` contient Laravel et les sources frontales. Le dossier `environnement/` contient les outils de construction, les réglages et les scripts. À la racine, `docker-compose.yml` décrit les services portables ; `dev.yml` ajoute les réglages Windows. Les fichiers cachés de Git restent à leur emplacement habituel.
 
-Sur un nouveau serveur Linux ou macOS disposant de Docker Compose, préparer `.env` et les fichiers de secrets avec l'aide de `jdgenest init`, puis exécuter `jdgenest install` depuis la racine. La construction installe les dépendances Composer et pnpm verrouillées et compile les assets dans les images ; Composer et pnpm ne sont pas requis sur l'hôte. `jdgenest start` construit également les images.
+Sur un nouveau serveur Linux ou macOS disposant de Docker Compose, préparer `.env` et les fichiers de secrets avec l'aide de `jdgenest init`, puis exécuter `jdgenest install` depuis la racine. La construction installe les dépendances Composer et pnpm verrouillées et compile les assets dans les images ; Composer et pnpm ne sont pas requis sur l'hôte. `jdgenest start` démarre les images déjà construites sans les reconstruire ; utiliser `jdgenest install` pour construire et démarrer.
 
 Pour mettre à jour la dev ou un serveur, utiliser `jdgenest update` depuis le dépôt approprié. La commande exige une branche Git avec branche distante suivie et un arbre sans modifications locales. Elle récupère les changements puis les intègre uniquement en avance rapide ; une branche détachée, des modifications locales ou une divergence bloquent l'opération. Elle vérifie Compose et les services, récupère les images MariaDB et Redis déclarées, reconstruit les images applicatives et actualise les services communs. Prévoir une sauvegarde vérifiée de la base, des médias et de la clé correspondante avant une mise à jour sur une installation contenant des données.
 
@@ -61,7 +69,7 @@ Pour reconstruire les images après un changement des dépendances, du JavaScrip
 Les secrets de développement sont conservés hors du dépôt dans `%LOCALAPPDATA%\JDGenestLocal\docker-dev`. Les fichiers d’environnement Laravel du poste ne sont ni intégrés ni montés dans les images. Pour lancer Artisan dans le conteneur actif, utiliser le lanceur qui initialise l’environnement.
 
 ```powershell
-docker compose exec site sh /usr/local/bin/site-start php artisan --version
+jdgenest artisan --version
 ```
 
 ## Services et données
@@ -76,15 +84,29 @@ Les réglages de mémoire et de concurrence sont des valeurs de départ. Les aju
 
 ## Sauvegarde et retour arrière
 
+Pour migrer une installation historique, exporter son MariaDB en SQL (sans instructions `CREATE DATABASE` ou `USE` visant une autre base), puis fournir les répertoires existants des images et du stockage, avec une fenêtre sans écriture. La commande suivante crée une sauvegarde vérifiée et restaure les données dans un nouveau projet Docker isolé :
+
+```bash
+jdgenest migrate-legacy /chemin/base.sql.gz /chemin/images /chemin/storage /chemin/prive/migration
+```
+
+Sur Windows, préciser `--env-file FICHIER_SERVEUR` avant les quatre chemins. La commande accepte également un fichier `.sql`. Si aucun stockage historique ne doit être repris, fournir un dossier vide préparé à cet effet. Fournir les secrets correspondants et construire les images au préalable. La bascule vers les volumes restaurés s'effectue après validation distincte.
+
 Les scripts Bash `backup.sh` et `restore-isolated.sh` sont préparés pour
 Linux et macOS. Depuis la racine, fournir un fichier Compose privé et un
 nouveau dossier de sauvegarde, puis restaurer dans un projet Docker distinct.
 Sous Windows, ils ont aussi été testés avec Git Bash et des données synthétiques.
 
 ```bash
-bash environnement/backup.sh /chemin/prive/site.defaults /chemin/nouvelle-sauvegarde
-bash environnement/restore-isolated.sh /chemin/prive/site.defaults /chemin/nouvelle-sauvegarde
+jdgenest backup /chemin/prive/nouvelle-sauvegarde
+jdgenest restore /chemin/prive/nouvelle-sauvegarde
 ```
+
+Les deux commandes acceptent `--db` (MariaDB seulement), `--files` (images et stockage) ou `--all` (les deux, par défaut). Par exemple, `jdgenest backup --db /chemin/prive/sql` et `jdgenest restore --db /chemin/prive/sql`. Une restauration partielle peut aussi sélectionner les composants d'une sauvegarde complète. Elle crée toujours un projet isolé et vérifie les empreintes des archives sélectionnées. Pour restaurer une sauvegarde partielle, préciser le même choix de composants.
+
+Sous Windows, utiliser PowerShell avec Git Bash installé pour exécuter les mêmes commandes, avec un chemin Windows. Le profil par défaut est `jdgenest-dev`. Sur Linux et macOS, le profil par défaut utilise `.env`. Sur chaque système, `jdgenest backup --env-file FICHIER DOSSIER` et `jdgenest restore --env-file FICHIER DOSSIER` sélectionnent explicitement une configuration serveur. Les anciennes commandes Bash restent disponibles.
+
+L'archive comprend `database.sql.gz`, `images.tar.gz`, `storage.tar.gz` et `SHA256SUMS`. Le nom de la base et l'utilisateur proviennent de la configuration MariaDB. La restauration utilise les volumes d'un projet neuf dont le nom est affiché, et ne remplace pas une installation active. Les images Docker du site doivent être disponibles pour restaurer les médias et le stockage.
 
 Le premier script exige que MariaDB et le service site fonctionnent. Il crée un
 dump transactionnel, archive images et storage, contrôle la lisibilité et
