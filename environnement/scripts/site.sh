@@ -5,6 +5,17 @@ if [[ ${1:-} == help || ${1:-} == --help || ${1:-} == -h ]]; then
     cat "$root/environnement/docs/aide.txt"
     exit 0
 fi
+option=
+if [[ ${1:-} == update || ${1:-} == rollback ]]; then
+    action=$1; shift
+    if [[ ${1:-} == --* ]]; then option=$1; shift; fi
+    case "$action:$option" in
+        update:|update:--check|update:--assets|update:--composer|update:--full|rollback:--confirm-compatible) ;;
+        *) echo 'Usage : update [--check|--assets|--composer|--full] ou rollback --confirm-compatible [FICHIER]' >&2; exit 64 ;;
+    esac
+    if (( $# > 1 )); then exit 64; fi
+    set -- "$action" "${1:-$root/.env}"
+fi
 if [[ $# -ne 2 ]]; then
     echo "Usage: bash environnement/site.sh ACTION FICHIER" >&2
     exit 64
@@ -28,17 +39,18 @@ if [[ ${JDGENEST_MAIL_SECRET:-0} == 1 ]]; then
     compose+=(-f environnement/config/mail-secret.yml)
     async+=(-f environnement/config/mail-secret-async.yml)
 fi
+if [[ $action == rollback && $option != --confirm-compatible ]]; then exit 64; fi
 case "$action" in
     config) "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet ;;
     doctor)
-        bash "$root/environnement/scripts/init.sh" "$settings"
+        bash "$root/environnement/scripts/init.sh" --check-only "$settings"
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
         "${compose[@]}" ps
         "${compose[@]}" exec -T site sh /usr/local/bin/site-start php /srv/site/health.php
         "${compose[@]}" exec -T web wget -qO /dev/null http://127.0.0.1:8080/fpm-ping
         echo 'Laravel, PHP-FPM, MariaDB, Redis et Nginx répondent.' ;;
     apply)
-        bash "$root/environnement/scripts/init.sh" "$settings"
+        bash "$root/environnement/scripts/init.sh" --non-interactive "$settings"
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
         running="$("${compose[@]}" "${async[@]}" --profile worker --profile scheduler ps --status running --services)"
         "${compose[@]}" up -d --wait --no-build site web
@@ -49,34 +61,20 @@ case "$action" in
         done ;;
     build) "${compose[@]}" build site web ;;
     install)
-        bash "$root/environnement/init.sh" "$settings"
+        bash "$root/environnement/init.sh" --non-interactive "$settings"
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
-        "${compose[@]}" build site web
+        source "$root/environnement/scripts/release.sh"
+        release_config
+        if [[ -n $registry ]]; then release_main
+        else "${compose[@]}" build site web; fi
         "${compose[@]}" up -d --wait --no-build site web
         printf '%s\n' 'Installation des services terminée. Aucune migration de base de données n’a été exécutée.' ;;
-    start) "${compose[@]}" up -d --wait --no-build site web ;;
-    update)
-        git symbolic-ref --quiet HEAD >/dev/null || { echo 'Une branche Git active est requise.' >&2; exit 1; }
-        changes=$(git status --porcelain --untracked-files=all) || { echo 'État Git illisible.' >&2; exit 1; }
-        [[ -z $changes ]] || { echo 'Le dépôt contient des modifications : mise à jour annulée.' >&2; exit 1; }
-        git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' >/dev/null || { echo 'Aucune branche distante suivie.' >&2; exit 1; }
-        before=$(git rev-parse HEAD)
-        git fetch
-        git merge --ff-only '@{upstream}'
-        after=$(git rev-parse HEAD)
-        if [[ $before != "$after" ]]; then
-            exec bash "$root/environnement/scripts/site.sh" update "$settings"
-        fi
-        "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
-        running="$("${compose[@]}" "${async[@]}" --profile worker --profile scheduler ps --status running --services)"
-        printf '%s\n' 'Vérifier les migrations et la sauvegarde avant la mise à jour ; aucune migration automatique.'
-        if printf '%s\n' "$running" | grep -Eq '^(worker|scheduler)$'; then
-            printf '%s\n' 'Un worker ou scheduler est actif : il ne sera pas recréé automatiquement.'
-        fi
-        "${compose[@]}" pull db redis
-        "${compose[@]}" build --pull --no-cache site web
-        "${compose[@]}" up -d --wait --no-build site web
-        printf '%s\n' 'Mise à jour du site terminée. Vérifier les migrations et redémarrer séparément les tâches actives après revue.' ;;
+    start)
+        bash "$root/environnement/scripts/init.sh" --non-interactive "$settings"
+        "${compose[@]}" up -d --wait --no-build site web ;;
+    update|rollback)
+        source "$root/environnement/scripts/release.sh"
+        release_main ;;
     stop) "${compose[@]}" "${async[@]}" --profile worker --profile scheduler stop ;;
     restart) "${compose[@]}" restart site web ;;
     status) "${compose[@]}" "${async[@]}" --profile worker --profile scheduler ps ;;

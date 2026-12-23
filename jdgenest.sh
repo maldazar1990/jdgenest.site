@@ -45,7 +45,7 @@ if [[ ${1:-} == init ]]; then
     exec bash "$root/environnement/init.sh" "$@"
 fi
 if [[ $# -eq 1 && $1 == install && ! -f "$root/.env" ]]; then
-    bash "$root/environnement/init.sh"
+    bash "$root/environnement/init.sh" --non-interactive
 fi
 if [[ $# -eq 1 && $1 != help && $1 != --help && $1 != -h && -f "$root/.env" ]]; then
     exec bash "$root/environnement/site.sh" "$1" "$root/.env"

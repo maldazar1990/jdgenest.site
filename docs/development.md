@@ -1,7 +1,59 @@
-# Développement
+# Développer avec Laravel sous Windows
 
-Depuis la racine Git, `.\environnement\demarrer.ps1` lance la dev Docker Windows existante. `.\jdgenest.ps1 status` vérifie son état. `.\environnement\demarrer.ps1 -Build` reconstruit les images locales. Les commandes supposent Docker Desktop Linux et les secrets déjà initialisés. Le modèle `.env.example` centralise les paramètres non sensibles ; les commandes `jdgenest` et les secrets sont décrits dans le [guide opérationnel](../environnement/README.md).
+Consulter la [FAQ du développeur](faq.md) pour ajouter une bibliothèque, configurer une IA, modifier le schéma ou mettre Laravel à jour.
 
-Les sources PHP, Blade, routes et configuration sont dans `code/`. Les montages de développement sont en lecture seule dans `environnement/dev.yml`. Les changements PHP et Blade sont visibles dans le conteneur, les dépendances et assets nécessitent une reconstruction. Conserver les conventions existantes et la compatibilité Linux sensible à la casse.
+[Installation initiale](../README.md#installer-en-développement) · [Commandes](commandes.md) · [Tests](testing.md)
 
-Les lanceurs d'administration existent pour PowerShell et Bash. Les scripts de sauvegarde et de restauration isolée utilisent Bash. Voir [tests](testing.md) et le guide pour leurs limites.
+## Reprendre une session
+
+Démarrer Docker Desktop en mode Linux, puis ouvrir PowerShell à la racine Git. Utiliser le compte Windows qui a protégé la clé Laravel avec DPAPI.
+
+```powershell
+.\jdgenest.ps1 start
+.\jdgenest.ps1 status
+```
+
+Ouvrir [le site local](http://127.0.0.1:8000) si le port par défaut est conservé. En cas d’échec, lancer `.\jdgenest.ps1 doctor` et consulter le [diagnostic](troubleshooting.md).
+
+## Exemple pratique — modifier la page À propos
+
+1. Chercher `/about` dans [routes/web.php](../code/routes/web.php). La route appelle la méthode `about` du contrôleur.
+2. Ouvrir [PageController.php](../code/app/Http/Controllers/PageController.php) pour voir les données envoyées à la vue `theme.blog.about`.
+3. Modifier [about.blade.php](../code/resources/views/theme/blog/about.blade.php), enregistrer et recharger [la page locale](http://127.0.0.1:8000/about).
+
+Pour une interaction dans l’administration, chercher le composant dans [app/Http/Livewire](../code/app/Http/Livewire/) et suivre la vue retournée par sa méthode `render()`.
+
+## Reconstruire les images
+
+Le [profil Windows](../environnement/dev.yml) monte `code/app`, `code/config`, `code/routes` et `code/resources/views` en lecture seule dans le conteneur. Modifier ces fichiers dans l’éditeur sur le poste. Les changements sont visibles lors des requêtes suivantes. Respecter la casse des noms de fichiers sous Linux.
+
+Pour les ressources frontend, les dépendances et les migrations, reconstruire les images puis redémarrer avec les nouvelles versions.
+
+```powershell
+.\jdgenest.ps1 build
+.\jdgenest.ps1 start
+```
+
+- **JavaScript et Sass** — Les [entrées Vite](../code/vite.config.js) distinguent le site et l’administration. Modifier les sources de `resources/js` et `resources/sass`. Docker exécute `pnpm build`. Si le navigateur conserve l’ancien rendu, essayer Ctrl+F5.
+- **Dépendances** — Conserver les fichiers de verrouillage Composer et pnpm synchronisés avec leurs manifestes. Docker installe les versions verrouillées.
+- **Migrations** — La reconstruction rend les fichiers disponibles dans le conteneur. Examiner le [schéma](database.md) avant de les appliquer.
+- **Configuration du conteneur** — Après une modification des paramètres du `.env` racine, utiliser `.\jdgenest.ps1 apply`. Les secrets déjà créés restent prioritaires.
+
+Pour tester du code local non commité, utiliser `build` puis `start`. La commande `update` récupère les modifications Git et exige un arbre propre.
+
+## Utiliser Artisan
+
+Le lanceur initialise l’environnement et la clé du conteneur actif. Depuis la racine du dépôt, choisir la commande adaptée.
+
+```powershell
+.\jdgenest.ps1 artisan --version
+.\jdgenest.ps1 artisan list
+.\jdgenest.ps1 artisan route:list
+.\jdgenest.ps1 artisan migrate:status
+```
+
+Les générateurs `make:*` peuvent échouer sur les montages en lecture seule ou écrire dans un dossier temporaire du conteneur. Créer les fichiers à conserver dans le dépôt sur le poste.
+
+## Vérifier son travail
+
+Tester la page concernée et les interactions associées. Pour les tests automatisés, suivre les [procédures isolées](testing.md) avec des données synthétiques. Ne jamais lancer `migrate:fresh` sur la base de développement existante. En fin de session, `.\jdgenest.ps1 stop` arrête les services et les tâches de fond.

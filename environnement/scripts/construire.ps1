@@ -1,4 +1,9 @@
-param([ValidatePattern('^[a-z0-9][a-z0-9_.-]+$')][string]$Tag = 'dev', [switch]$Pull, [switch]$NoCache)
+param(
+    [ValidatePattern('^[a-z0-9][a-z0-9_.-]+$')][string]$Tag = 'dev',
+    [switch]$Pull,
+    [switch]$NoCache,
+    [ValidateSet('assets','deps')][string]$NoCacheFilter
+)
 # Stage only build inputs in a regular directory. BuildKit can reject OneDrive reparse points.
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
@@ -24,6 +29,8 @@ try {
         $buildArgs = @('build')
         if ($Pull) { $buildArgs += '--pull' }
         if ($NoCache) { $buildArgs += '--no-cache' }
+        # Both targets share the assets and deps stages. Reuse the refreshed layers for web.
+        if ($NoCacheFilter -and $target -eq 'site') { $buildArgs += @('--no-cache-filter',$NoCacheFilter) }
         $buildArgs += @('-f',"$context/environnement/Dockerfile",'--target',$target,'-t',"jdgenest-$($target):$Tag",$context)
         docker @buildArgs
         if ($LASTEXITCODE) { throw "Build failed for $target." }

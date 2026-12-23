@@ -1,24 +1,34 @@
-# Développement Docker de jdgenest.site
+# Guide opérationnel Docker
 
-Les commandes disponibles sont répertoriées dans [docs/commandes.md](../../docs/commandes.md). Pour une aide rapide, lancer `.\environnement\site.ps1 help` sous Windows ou `bash environnement/site.sh help` sous Linux et macOS. Les anciennes commandes restent utilisables.
+[Installer le projet](../../README.md) · [Choisir une commande](../../docs/commandes.md) · [Secrets](secrets.md) · [Sauvegardes](#sauvegarde-et-retour-arrière) · [Tests isolés](#tests-isolés) · [Déploiement](../../docs/deployment.md)
 
 ## Paramètres et tâches de fond
 
 Les paramètres Docker et Laravel se modifient dans `.env`. `PHP_MEMORY_LIMIT`, `PHP_MAX_CHILDREN`, `OPCACHE_MEMORY`, `INNODB_POOL` et `REDIS_MEMORY` permettent aussi de régler les limites PHP, MariaDB et Redis. Conserver les valeurs du modèle tant que les performances n'ont pas été mesurées. Les paramètres FPM doivent rester compatibles avec ses limites de processus de réserve.
 
-Sur un serveur neuf, renseigner `SECRET_DIR` vers un nouveau dossier privé dont le parent existe, puis exécuter `jdgenest init --fresh`. Cette commande requiert OpenSSL et refuse de générer des secrets si les volumes du projet ou le dossier de secrets existent déjà. `jdgenest init --migration` vérifie les secrets fournis, notamment la clé Laravel originale. Sous PowerShell, les deux modes de préparation serveur exigent un fichier de configuration explicite. Pour SMTP, fournir séparément le secret `mail_password` si le mode SMTP authentifié est activé.
+Sur un serveur neuf, renseigner `SECRET_DIR` vers un nouveau dossier privé dont le parent existe, puis exécuter `jdgenest init --fresh`. Cette commande requiert OpenSSL et refuse de générer des secrets si les volumes du projet ou le dossier de secrets existent déjà. `jdgenest init --migration` vérifie les secrets fournis, notamment la clé Laravel originale. Sous PowerShell, fournir un fichier explicite pour cibler le serveur. Pour SMTP, fournir séparément le secret `mail_password` si le mode SMTP authentifié est activé.
 
 `jdgenest doctor` vérifie la configuration et les services démarrés. `jdgenest apply` recrée les services concernés par la configuration modifiée avec les images disponibles, y compris les profils de tâches déjà actifs. Une modification des identifiants d'une MariaDB existante nécessite toujours une procédure distincte. Après une modification du Dockerfile ou des fichiers PHP INI/FPM intégrés aux images, exécuter `install` pour reconstruire les images.
 
-Le modèle racine `.env.example` regroupe les paramètres non sensibles Laravel. Copier ce modèle dans `.env`, ignoré par Git, et l'adapter, notamment `SITE_URL` et `SECRET_DIR` sur serveur. Le `docker-compose.yml` racine expose les variables dans `services.site.environment` et les remplit depuis ce `.env`. Sous Windows, les lanceurs appliquent la surcharge `dev.yml`, qui préserve le démarrage protégé et les volumes de développement. `code/.env` n'est pas copié dans l'image.
+Le modèle racine `.env.example` regroupe les paramètres Laravel et une section facultative de secrets. Copier ce modèle dans `.env`, ignoré par Git, et l'adapter, notamment `SITE_URL` et `SECRET_DIR` sur serveur. Le `docker-compose.yml` racine expose les variables dans `services.site.environment` et les remplit depuis ce `.env`. Sous Windows, les lanceurs appliquent la surcharge `dev.yml`, qui préserve le démarrage protégé et les volumes de développement. `code/.env` n'est pas copié dans l'image.
 
-L'exemple utilise le domaine public et des cookies sécurisés : adapter ces choix avant de le lancer localement. La session en base nécessite une table de sessions existante ; aucun script ne la crée automatiquement. Le profil Windows garde `SITE_ENV=local` et désactive le pare-feu dans son conteneur. `LOCAL_COMPLETE` est transmis mais n'est actuellement pas utilisé par la configuration Laravel. Le transport de test `MAIL_MAILER=array` n'envoie aucun courriel.
+En local, le modèle racine doit être adapté au navigateur. Utiliser `SITE_URL=http://127.0.0.1:8000`, `SESSION_DOMAIN=null` et `SECURE_COOKIE=false` pour le port par défaut. Le modèle utilise `SESSION_DRIVER=file`. Le profil Windows garde `SITE_ENV=local` par défaut et désactive le pare-feu dans le conteneur. Le transport de test `array` ne livre aucun courriel.
 
-Les secrets `app_key`, `db_password`, `db_root` et `redis_password` restent des fichiers distincts dans `SECRET_DIR` ; sur Windows la clé Laravel utilise toujours DPAPI. Pour SMTP authentifié, ajouter un fichier privé `mail_password` dans ce dossier, sélectionner `MAIL_MAILER=smtp`, puis définir `JDGENEST_MAIL_SECRET=1` dans le terminal avant d'utiliser les scripts d'administration. Ce réglage ajoute les montages uniquement aux services concernés ; reconstruire l'image pour inclure la lecture du secret, puis recréer les conteneurs concernés. Les adresses et le nom d'utilisateur ne sont pas des secrets Docker. Ne pas mettre de mot de passe dans `.env`. Les modifications d'identifiants MariaDB dans `.env` ne modifient pas les comptes d'un volume déjà initialisé.
+### Secrets Docker
+
+Avec `jdgenest init`, suivre [l’assistant de préparation des secrets](secrets.md). Utiliser `jdgenest init --secrets` pour forcer le menu, `--help` pour les instructions et `--check` pour un contrôle en lecture seule.
+
+Les commandes `jdgenest init --from-env`, `install`, `start` et `apply` conservent chaque fichier existant non vide. Pour un fichier absent, elles importent la variable correspondante du fichier de configuration sélectionné (par défaut `.env`) vers `SECRET_DIR`. Un fichier vide ou une valeur requise absente, vide, mal formée ou répétée bloque l’import. Les commandes Docker directes et les anciens lanceurs ne font pas cet import. `doctor`, `init --migration` et `init --fresh` conservent leur fonctionnement sans repli.
+
+Dans la section « Secrets Docker » de `.env.example`, utiliser une ligne par variable, sans espaces autour du signe égal, avec des guillemets simples, sans apostrophe ni barre oblique inverse. Exemple fictif : `SECRET_DB_PASSWORD='exemple $ avec # symbole'`. Fournir aussi `SECRET_DB_ROOT`, `SECRET_REDIS_PASSWORD` (hexadécimal), `SECRET_APP_KEY` (clé Laravel originale au format base64: de 32 octets) et, uniquement avec `JDGENEST_MAIL_SECRET=1`, `SECRET_MAIL_PASSWORD`. En développement Windows, la clé DPAPI reste obligatoire et `SECRET_APP_KEY` est ignorée. PowerShell utilise Git Bash pour l’import.
+
+Privilégier les fichiers privés. Le repli laisse les valeurs en clair dans le fichier de configuration et peut les exposer via `docker compose config --environment`. Restreindre son accès, ne jamais le versionner et retirer les valeurs après initialisation. Utiliser un dossier privé hors dépôt (0700 sous Unix, parent existant, accès limité au compte sous Windows). Modifier le fichier de configuration ne remplace aucun secret déjà créé.
+
+Les secrets `app_key`, `db_password`, `db_root` et `redis_password` restent des fichiers distincts dans `SECRET_DIR` ; sur Windows la clé Laravel utilise toujours DPAPI. Pour SMTP authentifié, ajouter un fichier privé `mail_password` dans ce dossier, sélectionner `MAIL_MAILER=smtp`, puis définir `JDGENEST_MAIL_SECRET=1` dans le terminal avant d'utiliser les scripts d'administration. Ce réglage ajoute les montages uniquement aux services concernés ; reconstruire l'image pour inclure la lecture du secret, puis recréer les conteneurs concernés. Les adresses et le nom d'utilisateur ne sont pas des secrets Docker. Les modifications d'identifiants MariaDB dans `.env` ne modifient pas les comptes d'un volume déjà initialisé.
 
 Les commandes racine `jdgenest.ps1` et `jdgenest.sh` utilisent les scripts existants. Pour installer la fonction `jdgenest` dans le profil utilisateur, exécuter `./installer-jdgenest.ps1` sous PowerShell ou `bash installer-jdgenest.sh` sous Bash/zsh, puis ouvrir un nouveau terminal. `jdgenest init` crée `.env` à partir du modèle uniquement s'il est absent, puis contrôle Docker, Compose, la configuration et la présence des fichiers de secrets non vides, sans lire leur contenu. Il échoue si un prérequis manque ; il ne peut pas garantir la validité des secrets ni leur lisibilité par le conteneur. Ensuite, `jdgenest install` répète ces contrôles, valide les profils Compose, construit les images et démarre les services ; `jdgenest status`, `jdgenest logs` et `jdgenest help` restent disponibles. Sous Linux/macOS, `.env` est utilisé par défaut s'il existe ; on peut aussi fournir un fichier : `jdgenest install /chemin/prive/site.defaults`. L'installation de la fonction modifie uniquement le profil du shell courant et refuse une configuration déjà marquée.
 
-Pour vérifier une configuration serveur existante, utiliser `jdgenest init FICHIER`. Artisan accepte `jdgenest artisan --env-file FICHIER list` sur les deux systèmes. Sans fichier explicite, PowerShell cible la dev Windows et Bash utilise le `.env` racine du serveur. Sur Windows, employer PowerShell pour la clé DPAPI : Git Bash utilise le profil serveur.
+Pour vérifier une configuration serveur existante, utiliser `jdgenest init --check FICHIER`. Artisan accepte `jdgenest artisan --env-file FICHIER list` sur les deux systèmes. Sans fichier explicite, PowerShell cible la dev Windows et Bash utilise le `.env` racine du serveur. Sur Windows, employer PowerShell pour la clé DPAPI : Git Bash utilise le profil serveur.
 
 Organisation : `.env.example` décrit les réglages à personnaliser ; `environnement/config/` contient les paramètres et surcharges Compose ; `environnement/scripts/` regroupe les scripts internes ; les scripts historiques conservent leurs chemins pour rester compatibles. Les secrets restent hors de cette arborescence.
 
@@ -26,47 +36,32 @@ Organisation : `.env.example` décrit les réglages à personnaliser ; `environn
 
 Le fichier d'exemple expose les paramètres de file, de cache, de sessions et les limites du worker. Ne pas changer la connexion de file pendant que des tâches attendent sans plan de reprise. Le délai de nouvelle tentative doit dépasser le délai d'exécution du worker d'au moins dix secondes. Le Redis actuel est un cache volatil avec éviction. Ses verrous de planification peuvent aussi être évincés. Les sessions et la file restent sur stockage persistant.
 
-Sur Linux ou macOS, les commandes suivantes utilisent le fichier de paramètres choisi. Le worker et le scheduler sont des profils séparés. Avant leur activation, vérifier et arrêter les programmes équivalents déjà actifs sur le serveur. Le scheduler inclut une suppression hebdomadaire d'articles. Les commandes de production exigent une revue et une autorisation distinctes.
+Sur le serveur, choisir la commande adaptée dans [la référence des lanceurs](../../docs/commandes.md#fichier-serveur-explicite). Avant de démarrer le worker ou le scheduler, identifier les processus équivalents déjà actifs. Le scheduler comprend une suppression hebdomadaire d’articles. Toute action en production demande une autorisation explicite.
 
-```bash
-bash environnement/site.sh /chemin/prive/site.defaults config
-bash environnement/site.sh /chemin/prive/site.defaults build
-bash environnement/site.sh /chemin/prive/site.defaults start
-bash environnement/site.sh /chemin/prive/site.defaults status
-bash environnement/site.sh /chemin/prive/site.defaults worker
-bash environnement/site.sh /chemin/prive/site.defaults scheduler
-bash environnement/site.sh /chemin/prive/site.defaults logs
-bash environnement/site.sh /chemin/prive/site.defaults stop-worker
-bash environnement/site.sh /chemin/prive/site.defaults stop-scheduler
-bash environnement/site.sh /chemin/prive/site.defaults stop
-```
-
-`stop` arrête les services web et les deux profils de tâches. `restart` redémarre les services communs. `logs` affiche les 100 dernières lignes, qui peuvent contenir des données privées. Les secrets Linux doivent être fournis sous forme de fichiers privés par `SECRET_DIR`, comme indiqué dans le modèle de production. Le mécanisme Windows DPAPI ne s'applique pas à Linux. Le script ne crée pas les secrets et n'importe aucune base.
+`stop` arrête les services web et les deux profils de tâches. `restart` redémarre les services communs. `logs` affiche les 100 dernières lignes, qui peuvent contenir des données privées. Les secrets Linux doivent être fournis sous forme de fichiers privés par `SECRET_DIR`, comme indiqué dans le modèle de production. Le mécanisme Windows DPAPI ne s'applique pas à Linux. Le démarrage peut importer les secrets manquants et n'importe aucune base.
 
 Le profil Windows de développement charge sa clé dans un système de fichiers en mémoire. Les tâches Windows utilisent leur propre lanceur de clé. L'envoi de courriel utilise `array` par défaut et ne livre rien. Configurer un transport réel et ses secrets séparément avant utilisation en production.
 
-Le dossier `code/` contient Laravel et les sources frontales. Le dossier `environnement/` contient les outils de construction, les réglages et les scripts. À la racine, `docker-compose.yml` décrit les services portables ; `dev.yml` ajoute les réglages Windows. Les fichiers cachés de Git restent à leur emplacement habituel.
+Le dossier `code/` contient Laravel et les sources frontales. Le dossier `environnement/` contient les outils de construction, les réglages et les scripts. À la racine, `docker-compose.yml` décrit les services portables. `environnement/dev.yml` ajoute les réglages Windows. Les fichiers cachés de Git restent à leur emplacement habituel.
 
 Sur un nouveau serveur Linux ou macOS disposant de Docker Compose, préparer `.env` et les fichiers de secrets avec l'aide de `jdgenest init`, puis exécuter `jdgenest install` depuis la racine. La construction installe les dépendances Composer et pnpm verrouillées et compile les assets dans les images ; Composer et pnpm ne sont pas requis sur l'hôte. `jdgenest start` démarre les images déjà construites sans les reconstruire ; utiliser `jdgenest install` pour construire et démarrer.
 
-Pour mettre à jour la dev ou un serveur, utiliser `jdgenest update` depuis le dépôt approprié. La commande exige une branche Git avec branche distante suivie et un arbre sans modifications locales. Elle récupère les changements puis les intègre uniquement en avance rapide ; une branche détachée, des modifications locales ou une divergence bloquent l'opération. Elle vérifie Compose et les services, récupère les images MariaDB et Redis déclarées, reconstruit les images applicatives et actualise les services communs. Prévoir une sauvegarde vérifiée de la base, des médias et de la clé correspondante avant une mise à jour sur une installation contenant des données.
-
-Composer et pnpm utilisent les fichiers de verrouillage de la révision récupérée : aucune recherche automatique de versions plus récentes n'est effectuée. Les images restent fixées par leurs empreintes. La commande ne met pas à jour Docker lui-même. Le worker et le scheduler actifs ne sont pas recréés par `update` ; prévoir leur redémarrage séparément après revue. Les migrations ne sont ni vérifiées ni exécutées automatiquement : examiner leur statut et leur compatibilité avant toute intervention. Une base neuve nécessite une initialisation de schéma adaptée.
+Pour préparer une mise à jour, lancer `jdgenest update --check` et consulter le [guide de déploiement](../../docs/deployment.md#mise-à-jour-des-images). Avec `JDGENEST_GHCR`, le lanceur Bash récupère les deux images ARM64 du commit pour `install` et `update`. Sans registre, il utilise le cache Docker. Les dépendances suivent les fichiers de verrouillage. Les tâches déjà actives sont actualisées, les migrations restent séparées. Le serveur exige un dossier de sauvegarde privé en production. Prévoir une fenêtre sans écriture.
 
 ## Démarrer sur le poste de développement
 
-Docker Desktop en mode Linux et le même compte Windows que lors de la migration sont requis. Les commandes suivantes se lancent depuis la racine du dépôt.
+Docker Desktop en mode Linux et le compte Windows qui a créé la clé DPAPI sont requis. Les commandes suivantes se lancent depuis la racine du dépôt.
 
 ```powershell
-.\environnement\demarrer.ps1
+.\jdgenest.ps1 start
 .\jdgenest.ps1 status
 ```
 
 Ouvrir http://127.0.0.1:8000/. Arrêter avec `.\jdgenest.ps1 stop`. Après un redémarrage de Windows, de Docker Desktop ou du conteneur PHP, relancer le script. Il déverrouille la clé Laravel protégée par Windows et la fournit au processus PHP dans un système de fichiers en mémoire. Un simple `docker compose up` ne suffit pas pour ce profil Windows.
 
-Pour reconstruire les images après un changement des dépendances, du JavaScript, du Sass ou du Dockerfile, exécuter `.\environnement\demarrer.ps1 -Build`. Le script prépare une copie temporaire des seules sources utiles pour éviter les problèmes de fichiers OneDrive avec BuildKit. Les modifications de app, config, routes et resources/views sont visibles directement. Ces dossiers sont montés en lecture seule. Le client de messagerie array ne livre pas les courriels. Les sessions de l’ancien serveur ne sont pas reprises.
+Pour reconstruire les images après un changement des dépendances, du JavaScript, du Sass ou du Dockerfile, exécuter `.\jdgenest.ps1 build`, puis `.\jdgenest.ps1 start`. Le script de construction prépare une copie temporaire des seules sources utiles pour éviter les problèmes de fichiers OneDrive avec BuildKit. Les modifications de app, config, routes et resources/views sont visibles directement. Ces dossiers sont montés en lecture seule. Le client de messagerie array ne livre pas les courriels. Les sessions de l’ancien serveur ne sont pas reprises.
 
-Les secrets de développement sont conservés hors du dépôt dans `%LOCALAPPDATA%\JDGenestLocal\docker-dev`. Les fichiers d’environnement Laravel du poste ne sont ni intégrés ni montés dans les images. Pour lancer Artisan dans le conteneur actif, utiliser le lanceur qui initialise l’environnement.
+Après initialisation, les fichiers de secrets de développement sont conservés hors du dépôt dans `%LOCALAPPDATA%\JDGenestLocal\docker-dev`. Les fichiers d’environnement Laravel du poste ne sont ni intégrés ni montés dans les images. Pour lancer Artisan dans le conteneur actif, utiliser le lanceur qui initialise l’environnement.
 
 ```powershell
 jdgenest artisan --version

@@ -1,9 +1,11 @@
 param(
     [Parameter(Position=0)]
-    [ValidateSet('help','config','doctor','apply','build','install','start','update','stop','restart','status','logs','worker','scheduler','stop-worker','stop-scheduler')]
+    [ValidateSet('help','config','doctor','apply','build','install','start','update','rollback','stop','restart','status','logs','worker','scheduler','stop-worker','stop-scheduler')]
     [string]$Action = 'help',
     [Parameter(Position=1)]
-    [string]$Config
+    [string]$Config,
+    [ValidateSet('default','check','full','assets','composer','confirm-compatible')]
+    [string]$Mode = 'default'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -15,6 +17,27 @@ try {
         exit 0
     }
     $isLocal = [string]::IsNullOrWhiteSpace($Config)
+    if ($Action -eq 'install' -and -not $isLocal) {
+        $bash = Join-Path $env:ProgramFiles 'Git/bin/bash.exe'
+        & $bash (Join-Path $root 'jdgenest.sh').Replace('\','/') install $resolvedConfig.Replace('\','/')
+        exit $LASTEXITCODE
+    }
+    if ($Action -in 'update','rollback') {
+        if (($Action -eq 'rollback') -ne ($Mode -eq 'confirm-compatible')) {
+            throw 'Rollback des images uniquement : vérifier la compatibilité puis utiliser rollback --confirm-compatible.'
+        }
+        if (-not $isLocal) {
+            $bash = Join-Path $env:ProgramFiles 'Git/bin/bash.exe'
+            $serverArgs = @($Action)
+            if ($Mode -ne 'default') { $serverArgs += "--$Mode" }
+            $serverArgs += $resolvedConfig.Replace('\','/')
+            & $bash (Join-Path $root 'jdgenest.sh').Replace('\','/') @serverArgs
+            exit $LASTEXITCODE
+        }
+        if ($Mode -ne 'check' -and ((docker context show) -ne 'desktop-linux' -or $env:DOCKER_HOST)) {
+            throw 'Local Docker Desktop required.'
+        }
+    }
     if ($isLocal) {
         $compose = @('compose','--project-directory','.','--env-file','environnement/config/dev.defaults')
         if (Test-Path -LiteralPath '.env') { $compose += @('--env-file','.env') }
@@ -28,10 +51,11 @@ try {
     switch ($Action) {
         'config' { docker @compose --profile worker --profile scheduler config --quiet }
         { $_ -in 'doctor','apply' } {
+            $checkOnly = $Action -eq 'doctor'
             if ($isLocal) {
                 if (-not (Test-Path -LiteralPath '.env' -PathType Leaf)) { throw 'Exécuter jdgenest init avant cette commande.' }
-                & "$PSScriptRoot\init.ps1"
-            } else { & "$PSScriptRoot\init.ps1" $settings }
+                & "$PSScriptRoot\init.ps1" -CheckOnly:$checkOnly
+            } else { & "$PSScriptRoot\init.ps1" $settings -CheckOnly:$checkOnly }
             if ($LASTEXITCODE) { throw 'Prérequis invalides.' }
             docker @compose --profile worker --profile scheduler config --quiet
             if ($LASTEXITCODE) { throw 'Configuration Compose invalide.' }
@@ -82,49 +106,98 @@ try {
             Write-Output 'Installation des services terminée. Aucune migration de base de données n’a été exécutée.'
         }
         'start' {
+            if ($isLocal) { & "$PSScriptRoot\init.ps1" }
+            else { & "$PSScriptRoot\init.ps1" $settings }
+            if ($LASTEXITCODE) { throw 'Invalid prerequisites.' }
             if ($isLocal) { & "$PSScriptRoot\demarrer.ps1" }
             else { docker @compose up -d --wait --no-build site web }
         }
-        'update' {
-            git symbolic-ref --quiet HEAD | Out-Null
-            if ($LASTEXITCODE) { throw 'Une branche Git active est requise.' }
-            $changes = @(git status --porcelain --untracked-files=all)
-            if ($LASTEXITCODE -or $changes.Count -gt 0) { throw 'Le dépôt contient des modifications ou son état est illisible : mise à jour annulée.' }
-            git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' | Out-Null
-            if ($LASTEXITCODE) { throw 'Aucune branche distante suivie.' }
-            $before = git rev-parse HEAD
-            if ($LASTEXITCODE) { throw 'Révision Git illisible.' }
-            git fetch
-            if ($LASTEXITCODE) { throw 'Récupération Git impossible.' }
-            git merge --ff-only '@{upstream}'
-            if ($LASTEXITCODE) { throw 'Avance rapide Git impossible.' }
-            $after = git rev-parse HEAD
-            if ($LASTEXITCODE) { throw 'Révision Git illisible.' }
-            if ($before -ne $after) {
-                if ($isLocal) { & "$PSScriptRoot\site.ps1" update }
-                else { & "$PSScriptRoot\site.ps1" update $settings }
-                exit $LASTEXITCODE
+        { $_ -in 'update','rollback' } {
+            if ($Action -eq 'update') {
+                git symbolic-ref --quiet HEAD | Out-Null
+                if ($LASTEXITCODE) { throw 'Une branche Git active est requise.' }
+                $changes = @(git status --porcelain --untracked-files=all)
+                if ($LASTEXITCODE -or $changes.Count -gt 0) { throw 'Le dépôt contient des modifications ou son état est illisible : mise à jour annulée.' }
+                git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' | Out-Null
+                if ($LASTEXITCODE) { throw 'Aucune branche distante suivie.' }
+                $before = git rev-parse HEAD
+                if ($LASTEXITCODE) { throw 'Révision Git illisible.' }
+                git fetch
+                if ($LASTEXITCODE) { throw 'Récupération Git impossible.' }
+                git merge-base --is-ancestor HEAD '@{upstream}'
+                if ($LASTEXITCODE) { throw 'La branche locale ne peut pas avancer directement vers la branche distante.' }
+                if ($Mode -eq 'check') {
+                    git diff --stat HEAD '@{upstream}'
+                    if ($LASTEXITCODE) { throw 'Comparaison Git impossible.' }
+                    Write-Output 'Comparaison terminée sans fusion ni déploiement.'
+                    exit 0
+                }
+                git merge --ff-only '@{upstream}'
+                if ($LASTEXITCODE) { throw 'Avance rapide Git impossible.' }
+                $after = git rev-parse HEAD
+                if ($LASTEXITCODE) { throw 'Révision Git illisible.' }
+                if ($before -ne $after) {
+                    & "$PSScriptRoot\site.ps1" update -Mode $Mode
+                    exit $LASTEXITCODE
+                }
             }
             docker @compose --profile worker --profile scheduler config --quiet
             if ($LASTEXITCODE) { throw 'Configuration Compose invalide.' }
             $running = @(docker @compose --profile worker --profile scheduler ps --status running --services)
             if ($LASTEXITCODE) { throw 'Impossible de vérifier les services Docker.' }
-            Write-Output 'Vérifier les migrations et la sauvegarde avant la mise à jour ; aucune migration automatique.'
-            if ($running -contains 'worker' -or $running -contains 'scheduler') {
-                Write-Output 'Un worker ou scheduler est actif : il ne sera pas recréé automatiquement.'
+            $images = @(docker @compose config --images)
+            if ($LASTEXITCODE -or $images -notcontains 'jdgenest-site:dev' -or $images -notcontains 'jdgenest-web:dev') {
+                throw 'Local update requires RELEASE=dev.'
             }
-            docker @compose pull db redis
-            if ($LASTEXITCODE) { throw 'Téléchargement des images de services impossible.' }
-            if ($isLocal) {
-                & "$PSScriptRoot\construire.ps1" -Pull -NoCache
-                & "$PSScriptRoot\demarrer.ps1"
-            } else {
-                docker @compose build --pull --no-cache site web
+            if ($Action -eq 'update') {
+                $build = @{ Tag = 'dev-candidate' }
+                switch ($Mode) {
+                    'full' { $build.Pull = $true; $build.NoCache = $true }
+                    'assets' { $build.NoCacheFilter = 'assets' }
+                    'composer' { $build.NoCacheFilter = 'deps' }
+                }
+                & "$PSScriptRoot\construire.ps1" @build
                 if ($LASTEXITCODE) { throw 'Construction impossible.' }
-                docker @compose up -d --wait --no-build site web
+                $source = 'dev-candidate'
+            } else {
+                $source = 'dev-previous'
+                Write-Output 'Retour aux images précédentes. Les fichiers montés et la base restent inchangés.'
             }
+            $next = @{}
+            $previous = @{}
+            foreach ($service in 'site','web') {
+                $next[$service] = docker image inspect --format '{{.Id}}' "jdgenest-${service}:$source"
+                if ($LASTEXITCODE -or !$next[$service]) { throw "Image indisponible : $service ($source)" }
+                if ($Action -eq 'update') {
+                    $container = docker @compose ps -a -q $service
+                    if ($LASTEXITCODE) { throw "Conteneur illisible : $service" }
+                    if ($container) {
+                        $previous[$service] = docker inspect --format '{{.Image}}' $container
+                    } else {
+                        $previous[$service] = docker image inspect --format '{{.Id}}' "jdgenest-${service}:dev"
+                    }
+                    if ($LASTEXITCODE -or !$previous[$service]) { throw "Image initiale absente : utiliser install." }
+                }
+            }
+            if ($Action -eq 'update' -and ($previous.site -ne $next.site -or $previous.web -ne $next.web)) {
+                foreach ($service in 'site','web') {
+                    docker image tag $previous[$service] "jdgenest-${service}:dev-previous"
+                    if ($LASTEXITCODE) { throw "Sauvegarde impossible : $service" }
+                }
+            }
+            foreach ($service in 'site','web') {
+                docker image tag $next[$service] "jdgenest-${service}:dev"
+                if ($LASTEXITCODE) { throw "Activation impossible : $service" }
+            }
+            & "$PSScriptRoot\demarrer.ps1"
             if ($LASTEXITCODE) { throw 'Mise à jour du site impossible.' }
-            Write-Output 'Mise à jour du site terminée. Vérifier les migrations et redémarrer séparément les tâches actives après revue.'
+            foreach ($service in 'worker','scheduler') {
+                if ($running -contains $service) {
+                    & "$PSScriptRoot\demarrer-taches.ps1" -Service $service
+                    if ($LASTEXITCODE) { throw "Actualisation impossible : $service" }
+                }
+            }
+            Write-Output 'Images locales appliquées. Aucune migration automatique.'
         }
         'stop' { docker @compose --profile worker --profile scheduler stop }
         'restart' {

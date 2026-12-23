@@ -1,13 +1,27 @@
-# Documentation technique
+# Documentation de jdgenest.site
 
-La racine Laravel est `code/` et la racine Git contient `docker-compose.yml`. Ces documents décrivent le dépôt local, y compris les modifications non commitées. Le serveur réel n'a pas été inspecté.
+[Retour au projet et aux instructions d’installation](../README.md)
 
-- [Architecture](architecture.md), [infrastructure](infrastructure.md) et [décision Docker](decisions/001-docker.md)
-- [Données](database.md), [API](api.md) et [sécurité](security.md)
-- [Développement](development.md), [tests](testing.md), [performance](performance.md) et [diagnostic](troubleshooting.md)
-- [Commandes Windows, Linux et Artisan](commandes.md)
-- [Déploiement et sauvegardes](deployment.md), [migration future](roadmap.md), [IA](ai.md) et [MCP](mcp.md)
+**Pour les agents IA** · [Consignes du dépôt](../AGENTS.md) · [Sources à vérifier et limites](ai.md) · [MCP](mcp.md)
 
-La documentation opérationnelle détaillée préexistante reste dans [environnement/README.md](../environnement/README.md) et l'historique dans [code/MODERNISATION.md](../code/MODERNISATION.md).
+## Guides pratiques
 
-Pour maintenir la documentation, examiner `git status` puis les diffs indexés et non indexés. Relier chaque changement aux documents concernés, vérifier les affirmations contre les sources, modifier seulement les sections touchées et contrôler les liens et commandes. La procédure existante `documentation-sync` s'applique aux changements ciblés. Aucune automatisation supplémentaire n'est requise.
+| Objectif | Guide |
+|---|---|
+| Ajouter une IA, une dépendance, une table ou mettre Laravel à jour | [FAQ du développeur](faq.md) |
+| Modifier une page, compiler les styles ou utiliser Artisan | [Développer avec Laravel](development.md) |
+| Trouver une commande Windows ou Linux | [Commandes du projet](commandes.md) |
+| Créer ou récupérer les identifiants Docker | [Assistant des secrets](../environnement/docs/secrets.md) |
+| Vérifier une modification sans données réelles | [Tests isolés](testing.md) |
+| Comprendre une erreur au démarrage | [Diagnostic](troubleshooting.md) |
+| Préparer une mise à jour, une sauvegarde ou un retour arrière | [Déploiement](deployment.md) |
+| Administrer les services, les volumes et les tâches | [Guide Docker détaillé](../environnement/docs/README.md) |
+
+## Comprendre le projet
+
+- **Application** · [Architecture](architecture.md) · [Données et migrations](database.md) · [API](api.md)
+- **Exploitation** · [Infrastructure](infrastructure.md) · [Sécurité](security.md) · [Performance](performance.md)
+- **Choix techniques** · [Décision Docker](decisions/001-docker.md) · [Historique](../code/MODERNISATION.md) · [Feuille de route](roadmap.md)
+- **Outils d’assistance** · [IA](ai.md) · [MCP](mcp.md)
+
+Lorsqu’une commande change, vérifier ses exemples et ses liens dans le README et le guide concerné. Comparer la documentation aux scripts et aux modifications Git en cours.

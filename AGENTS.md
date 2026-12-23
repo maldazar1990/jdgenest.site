@@ -4,12 +4,23 @@ Racine Git ici, application Laravel dans `code/`, environnement Docker dans `env
 
 Respecter les conventions et les modifications existantes. Tenir compte de la casse Linux, des chemins, des fins de ligne et de la mémoire limitée. Ne jamais lire ni exposer les secrets ou les données réelles. Ne pas toucher à la production, supprimer des volumes persistants, installer des logiciels, faire un commit ou un push sans autorisation. Tester avec des données synthétiques isolées.
 
-Commandes depuis la racine sous Windows
+## Repères pour les agents
 
-- `.\environnement\demarrer.ps1` démarre la dev Docker existante.
-- `docker compose ps` affiche les services.
+- Commencer par [l’index](docs/README.md) et le guide pertinent. La [FAQ](docs/faq.md) contient aussi des exemples à implémenter. Confirmer le comportement dans les [sources du projet](docs/ai.md) avant d’agir.
+- Distinguer le profil Windows local du profil serveur. Pour un contrôle, privilégier `config`, `init --check` et `status`. Les commandes `init`, `install`, `start` et `apply` peuvent créer des fichiers de secrets.
+- Pour compiler des modifications locales, utiliser `build` puis `start` sur la cible de développement autorisée. La commande `update` synchronise Git et peut remplacer les images actives. Même `update --check` contacte le dépôt distant.
+- Dans le compte rendu, distinguer les contrôles exécutés, les simulations et les vérifications restantes. Une compilation locale ne prouve ni la publication GHCR ni le déploiement.
+
+## Administration de l’environnement
+
+Privilégier les [commandes du projet](docs/commandes.md) via `jdgenest`. Si la fonction n’est pas installée, utiliser depuis la racine `.\jdgenest.ps1` pour la dev Windows ou `bash jdgenest.sh` pour le profil serveur. Vérifier la cible avant toute modification.
+
+- Utiliser `jdgenest init --check` pour vérifier les prérequis sans modification. Pour automatiser l’initialisation, choisir le mode non interactif adapté. Réserver `--fresh` aux projets neufs sans données à reprendre.
+- Utiliser `jdgenest install` pour préparer les images et démarrer, `jdgenest start` pour démarrer les images existantes, puis `jdgenest status` et `jdgenest doctor` pour vérifier le fonctionnement.
+- Exécuter Artisan dans le conteneur via `jdgenest artisan`. Traiter les migrations séparément de l’installation.
+- Si le lanceur ne couvre pas une opération, privilégier les scripts internes existants. Réserver les commandes Docker directes aux diagnostics ciblés et aux opérations sans équivalent dans le projet. Signaler tout échec du lanceur avant de recourir à une autre méthode.
 - Le test isolé et ses conditions figurent dans [tests](docs/testing.md).
 
-Choisir les documents nécessaires dans [docs/README.md](docs/README.md). Consulter [développement](docs/development.md) pour les changements courants, [sécurité](docs/security.md) pour les accès, [données](docs/database.md) pour le schéma et [déploiement](docs/deployment.md) pour les opérations. Ne pas charger tout l'index par défaut.
+Consulter [développement](docs/development.md) pour les changements courants, [sécurité](docs/security.md) pour les accès, [données](docs/database.md) pour le schéma et [déploiement](docs/deployment.md) pour les opérations. Ne pas charger tout l'index par défaut.
 
 Choisir seulement les compétences pertinentes dans `.agents/skills/`. Déléguer les tâches indépendantes ou une vérification spécialisée lorsque leur valeur le justifie. Laravel Boost est limité à la recherche documentaire dans un processus isolé, voir [MCP](docs/mcp.md).

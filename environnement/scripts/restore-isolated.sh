@@ -64,6 +64,11 @@ if [[ ! "$suffix" =~ ^[0-9a-f]{16}$ ]]; then
     exit 1
 fi
 project="jdg-restore-$suffix"
+# A local .env may select persistent volumes for the active installation.
+# Always override those names for the isolated restore.
+export DATABASE_VOLUME="${project}_database"
+export IMAGES_VOLUME="${project}_images"
+export STORAGE_VOLUME="${project}_storage"
 for volume in database images storage; do
     if docker volume inspect "${project}_$volume" >/dev/null 2>&1; then
         echo 'Le volume cible existe déjà.' >&2

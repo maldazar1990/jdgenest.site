@@ -1,10 +1,20 @@
 STACK_NAME=jdgenest-production
 RELEASE=replace-with-reviewed-tag
 SITE_ENV=production
+# Préparer ce répertoire privé hors dépôt avant update ou rollback.
+JDGENEST_BACKUP_DIR=/var/backups/jdgenest
+# Activer après publication des deux images ARM64 du commit sur GHCR.
+# JDGENEST_GHCR=ghcr.io/proprietaire/depot
 APP_DEBUG=false
 SITE_URL=https://example.invalid
 SECURE_COOKIE=true
 SECRET_DIR=/etc/jdgenest/secrets
+# Facultatif pour jdgenest init. Préférer les fichiers privés en production.
+SECRET_APP_KEY=''
+SECRET_DB_PASSWORD=''
+SECRET_DB_ROOT=''
+SECRET_REDIS_PASSWORD=''
+SECRET_MAIL_PASSWORD=''
 HTTP_PORT=8086
 INNODB_POOL=256M
 REDIS_MEMORY=128mb

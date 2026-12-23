@@ -14,7 +14,14 @@ Linux ou macOS
   bash environnement/site.sh ACTION /chemin/site.defaults
 
 Actions
-  init [FICHIER]  Créer .env si absent ou vérifier un fichier serveur
+  init [FICHIER]  Préparer la configuration et guider la création des secrets
+  init --secrets  Ouvrir le menu même si tous les secrets existent
+  init --help     Décrire les méthodes et les fichiers attendus
+  init --check    Vérifier sans rien créer
+  init --from-env Importer les champs SECRET_* manquants
+  init --from-dir DOSSIER  Importer les fichiers originaux
+  init --manual   Saisir et confirmer les secrets
+  init --non-interactive  Préparer et importer sans question
   init --fresh    Générer les secrets d'un nouveau projet serveur
   init --migration Vérifier les secrets de la migration
   artisan ...     Exécuter Artisan ; --env-file FICHIER pour un serveur
@@ -26,7 +33,12 @@ Actions
   migrate-legacy  Archiver un export SQL, images et stockage puis restaurer isolément
   install         Valider, construire les images et démarrer les services
   start           Démarrer les services sans reconstruire les images
-  update          Actualiser Git en avance rapide, reconstruire et démarrer
+  update          Actualiser le site et les tâches actives (cache local ou GHCR)
+  update --check  Comparer avec la branche suivie sans déployer
+  update --full   Forcer une reconstruction complète en mode local
+  update --assets Forcer la compilation frontend en mode local
+  update --composer  Forcer l’installation Composer en mode local
+  rollback --confirm-compatible  Réactiver les images précédentes, données inchangées
   stop            Arrêter les services et les tâches de fond
   restart         Redémarrer le site et le serveur web
   status          Afficher l'état de tous les services

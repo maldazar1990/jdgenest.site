@@ -1,81 +1,85 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
-mode=check
-case ${1:-} in --fresh|--migration) mode=${1#--}; shift ;; esac
-if (( $# > 1 )); then echo 'Usage : init [fichier de configuration]' >&2; exit 64; fi
-if (( $# == 1 )); then
-    [[ -f "$1" ]] || { echo 'Fichier de configuration introuvable.' >&2; exit 1; }
+scripts="$root/environnement/scripts"
+mode=auto
+windows=0
+interactive=0
+source_dir=
+[[ -t 0 && -t 1 ]] && interactive=1
+if [[ ${1:-} == --windows && ( $OSTYPE == msys* || $OSTYPE == cygwin* ) ]]; then windows=1; shift; fi
+case ${1:-} in
+    -h|--help) cat "$root/environnement/docs/init.txt"; exit 0 ;;
+    --from-dir)
+        [[ $# -ge 2 && -d $2 ]] || { echo 'Indiquer le dossier source des secrets.' >&2; exit 64; }
+        source_dir=$(cd -- "$2" && pwd); mode=from-dir; shift 2 ;;
+    --fresh|--migration|--check|--check-only|--secrets|--manual|--from-env|--non-interactive)
+        mode=${1#--}; shift ;;
+    -*) echo 'Option inconnue. Voir jdgenest init --help.' >&2; exit 64 ;;
+esac
+if (( $# > 1 )) || [[ ${1:-} == -* ]]; then echo 'Voir jdgenest init --help.' >&2; exit 64; fi
+[[ -z ${CI:-} ]] || interactive=0
+if (( ! interactive )); then
+    case $mode in
+        secrets|manual) echo 'Terminal interactif requis.' >&2; exit 1 ;;
+        auto) mode=non-interactive ;;
+    esac
+fi
+readonly_mode=0
+case $mode in check|check-only|migration) readonly_mode=1 ;; esac
+if (( $# )); then
+    windows=0
+    [[ -f $1 ]] || { echo 'Configuration introuvable.' >&2; exit 1; }
     settings="$(cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")"
 else
     settings="$root/.env"
+    if [[ ! -f $settings ]]; then
+        (( ! readonly_mode )) || { echo '.env absent. Lancer jdgenest init.' >&2; exit 1; }
+        (set -C; cat "$root/.env.example" > "$settings")
+        if (( ! windows )); then
+            printf '\nSECRET_DIR=${HOME}/.jdgenest-secrets\n' >> "$settings"
+        fi
+        echo '.env créé. Adapter SITE_URL et SECRET_DIR avant installation.'
+    fi
+    if [[ $mode == auto || $mode == secrets || $mode == non-interactive ]]; then
+        [[ ! -L $settings ]] || { echo 'Lien .env refusé.' >&2; exit 1; }
+        added=0
+        for key in SECRET_APP_KEY SECRET_DB_PASSWORD SECRET_DB_ROOT SECRET_REDIS_PASSWORD SECRET_MAIL_PASSWORD; do
+            if ! grep -Eq "^[[:space:]]*(export[[:space:]]+)?$key[[:space:]]*=" "$settings"; then
+                if (( ! added )); then printf '\n# Secrets Docker facultatifs\n' >> "$settings"; added=1; fi
+                printf "%s=''\n" "$key" >> "$settings"
+            fi
+        done
+    fi
 fi
 cd "$root"
-if (( $# == 1 )); then
-    :
-elif [[ -e .env || -L .env ]]; then
-    echo '.env existe déjà : conservé.'
+docker compose version >/dev/null || { echo 'Docker Compose indisponible.' >&2; exit 1; }
+docker info --format '{{.OSType}}' >/dev/null || { echo 'Moteur Docker inaccessible.' >&2; exit 1; }
+compose=(docker compose --project-directory "$root")
+if (( windows )); then compose+=(--env-file "$root/environnement/config/dev.defaults" -p jdgenest-dev); fi
+compose+=(--env-file "$settings" -f "$root/docker-compose.yml")
+if (( windows )); then compose+=(-f "$root/environnement/dev.yml"); fi
+if [[ ${JDGENEST_MAIL_SECRET:-0} == 1 ]]; then compose+=(-f "$root/environnement/config/mail-secret.yml"); fi
+# Keep Compose values out of diagnostics, including malformed dotenv lines.
+if ! resolved=$("${compose[@]}" config 2>/dev/null); then
+    echo 'Configuration invalide. Vérifier SECRET_DIR, RELEASE et la syntaxe du fichier. Voir jdgenest init --help.' >&2
+    exit 1
+fi
+project=$(sed -n 's/^name: //p' <<< "$resolved")
+secret_file=$(awk '/^secrets:/{s=1} s && /^  db_password:/{d=1} d && /^    file: /{sub(/^    file: /,""); print; exit}' <<< "$resolved")
+[[ $secret_file == */db_password || $secret_file == *\\db_password ]] || { echo 'Chemin db_password non résolu.' >&2; exit 1; }
+secret_dir=${secret_file%?db_password}
+if command -v cygpath >/dev/null; then secret_dir=$(cygpath -u "$secret_dir"); fi
+[[ $secret_dir == /* && $secret_dir != / && ! -L $secret_dir ]] || { echo 'SECRET_DIR invalide.' >&2; exit 1; }
+files=(db_password db_root redis_password)
+key_dir=$secret_dir
+if (( windows )); then
+    key_dir=$(cygpath -u "$LOCALAPPDATA/JDGenestLocal/docker-dev")
+    files+=(app_key.dpapi)
 else
-    (set -o noclobber; umask 077; cat .env.example > .env)
-    echo '.env créé depuis .env.example : adapter les paramètres.'
+    files+=(app_key)
 fi
-if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
-    echo 'Docker ou Docker Compose est indisponible.' >&2; exit 1
-fi
-if ! docker info --format '{{.OSType}}' >/dev/null 2>&1; then
-    echo 'Le moteur Docker est inaccessible.' >&2; exit 1
-fi
-compose=(docker compose --project-directory "$root" --env-file "$settings" -f "$root/docker-compose.yml")
-if [[ ${JDGENEST_MAIL_SECRET:-0} == 1 ]]; then
-    compose+=(-f "$root/environnement/config/mail-secret.yml")
-fi
-if ! "${compose[@]}" config --quiet; then
-    echo 'Configuration Compose invalide.' >&2; exit 1
-fi
-# Compose applique lui-même les règles de priorité et d’interpolation du .env.
-secret_dir="$("${compose[@]}" config --environment | sed -n 's/^SECRET_DIR=//p')"
-if [[ -z $secret_dir ]]; then
-    echo 'SECRET_DIR est absent de la configuration.' >&2; exit 1
-fi
-if command -v cygpath >/dev/null 2>&1 && [[ $secret_dir =~ ^[a-zA-Z]: ]]; then
-    secret_dir=$(cygpath -u "$secret_dir")
-fi
-[[ $secret_dir = /* ]] || secret_dir="$root/$secret_dir"
-if [[ $mode == fresh ]]; then
-    # Creating a new key for an existing database would invalidate encrypted data.
-    project="$("${compose[@]}" config | sed -n 's/^name: //p')"
-    [[ $project =~ ^[a-z0-9][a-z0-9_-]*$ ]] || { echo 'Nom Compose non résolu.' >&2; exit 1; }
-    existing_volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$project")
-    if [[ -n $existing_volumes ]]; then
-        echo 'Des volumes du projet existent déjà. Utiliser les secrets existants.' >&2; exit 1
-    fi
-    for name in database images storage; do
-        if docker volume inspect "${project}_$name" >/dev/null 2>&1; then
-            echo 'Un volume cible existe déjà.' >&2; exit 1
-        fi
-    done
-    [[ ! -e "$secret_dir" && ! -L "$secret_dir" ]] || { echo 'Le dossier de secrets doit être nouveau.' >&2; exit 1; }
-    command -v openssl >/dev/null || { echo 'OpenSSL est requis pour générer les secrets.' >&2; exit 1; }
-    umask 077
-    mkdir -m 700 -- "$secret_dir"
-    (set -o noclobber; printf 'base64:' > "$secret_dir/app_key"; openssl rand -base64 32 >> "$secret_dir/app_key")
-    for name in db_password db_root redis_password; do
-        (set -o noclobber; openssl rand -hex 32 > "$secret_dir/$name")
-    done
-    # The container runs as www-data while the enclosing host directory is private.
-    chmod 0444 "$secret_dir/app_key" "$secret_dir/db_password" "$secret_dir/db_root" "$secret_dir/redis_password"
-    echo 'Secrets générés dans le nouveau dossier privé.'
-elif [[ $mode == migration ]]; then
-    echo 'Migration : fournir la clé Laravel originale et les fichiers de secrets requis avant de continuer.'
-fi
-missing=0
-files=(app_key db_password db_root redis_password)
 if [[ ${JDGENEST_MAIL_SECRET:-0} == 1 ]]; then files+=(mail_password); fi
-for name in "${files[@]}"; do
-    if [[ ! -f "$secret_dir/$name" || ! -s "$secret_dir/$name" || ! -r "$secret_dir/$name" ]]; then
-        printf 'Secret absent, vide ou illisible : %s\n' "$name" >&2
-        missing=1
-    fi
-done
-if (( missing )); then exit 1; fi
-echo 'Docker, configuration Compose et fichiers de secrets vérifiés. Vérifier séparément le schéma de base de données.'
+source "$scripts/secrets-menu.sh"
+run_init

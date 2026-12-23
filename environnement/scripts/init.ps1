@@ -1,4 +1,4 @@
-param([string]$Config)
+param([string]$Config, [switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $isLocal = [string]::IsNullOrWhiteSpace($Config)
@@ -36,20 +36,28 @@ try {
 $missing = $false
 $required = @('db_password','db_root','redis_password')
 if (-not $isLocal) { $required += 'app_key' }
+if ($env:JDGENEST_MAIL_SECRET -eq '1') { $required += 'mail_password' }
+$directory = Split-Path -Parent $resolvedCompose.secrets.db_password.file
 foreach ($name in $required) {
     $path = $resolvedCompose.secrets.$name.file
-    if (-not $path -or -not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) {
-        Write-Warning "Secret absent ou vide : $name"; $missing = $true
+    if (-not $path -or [IO.Path]::GetFullPath($path) -ne [IO.Path]::GetFullPath((Join-Path $directory $name))) { throw "Unexpected secret path: $name" }
+    if (-not (Test-Path -LiteralPath $path)) {
+        if ($CheckOnly) { Write-Warning "Secret absent : $name" }
+        $missing = $true
+    } elseif (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) {
+        throw "Secret invalide : $name"
     }
-}
-if ($env:JDGENEST_MAIL_SECRET -eq '1') {
-    $path = $resolvedCompose.secrets.mail_password.file
-    if (-not $path -or -not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) { Write-Warning 'Secret absent ou vide : mail_password'; $missing = $true }
 }
 if ($isLocal) {
     $dpapi = Join-Path $env:LOCALAPPDATA 'JDGenestLocal/docker-dev/app_key.dpapi'
-    if (-not (Test-Path -LiteralPath $dpapi -PathType Leaf) -or (Get-Item -LiteralPath $dpapi).Length -eq 0) { Write-Warning 'Clé Windows protégée absente ou vide.'; $missing = $true }
+    if (-not (Test-Path -LiteralPath $dpapi -PathType Leaf) -or (Get-Item -LiteralPath $dpapi).Length -eq 0) { throw 'Clé Windows protégée absente ou vide.' }
 }
-if ($missing) { exit 1 }
+if ($missing) {
+    if ($CheckOnly) { exit 1 }
+    $bash = Join-Path $env:ProgramFiles 'Git/bin/bash.exe'
+    if (-not (Test-Path -LiteralPath $bash)) { throw 'Git Bash requis pour importer les secrets.' }
+    & $bash "$PSScriptRoot/prepare-secrets.sh".Replace('\','/') $target.Replace('\','/') $directory.Replace('\','/') @required
+    if ($LASTEXITCODE) { exit 1 }
+}
 Write-Output 'Docker, configuration Compose et fichiers de secrets vérifiés. Vérifier séparément le schéma de base de données.'
 exit 0

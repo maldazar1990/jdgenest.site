@@ -1,0 +1,41 @@
+JDGENEST — Initialisation des secrets Docker
+
+  jdgenest init [OPTION] [FICHIER]
+  Sans option, le menu apparaît si des secrets manquent dans un terminal.
+  Sans terminal ou en CI, seuls les fichiers manquants sont importés.
+
+  --secrets          Ouvrir le menu même si tout est présent
+  --fresh            Générer pour un projet neuf, dossier inexistant
+  --from-env         Importer les champs SECRET_* du fichier choisi
+  --from-dir DOSSIER Importer les fichiers originaux depuis DOSSIER
+  --manual           Saisir et confirmer les valeurs sans les afficher
+  --check            Contrôler sans modifier les fichiers
+  --migration        Contrôler les fichiers avant une reprise de données
+  --non-interactive  Préparer .env et importer sans poser de question
+  --help             Afficher cette aide sans Docker
+
+1. Choisir le profil
+   PowerShell sans FICHIER utilise la dev locale et la clé DPAPI.
+   Bash ou un FICHIER explicite utilise le profil serveur.
+   Vérifier SECRET_DIR, SITE_URL et RELEASE dans le fichier choisi.
+
+2. Choisir une méthode
+   Projet neuf sans données : option 1, avec OpenSSL.
+   Données existantes : récupérer la clé Laravel originale et les mots
+   de passe correspondants. Ne jamais générer une nouvelle clé.
+   Pour importer depuis .env, remplir la section Secrets Docker puis
+   choisir 2. Utiliser des guillemets simples et une seule ligne par champ.
+
+   app_key         SECRET_APP_KEY         Clé Laravel base64 de 32 octets
+   db_password     SECRET_DB_PASSWORD     Compte MariaDB de Laravel
+   db_root         SECRET_DB_ROOT         Administrateur MariaDB
+   redis_password  SECRET_REDIS_PASSWORD  Mot de passe hexadécimal
+   mail_password   SECRET_MAIL_PASSWORD   SMTP si JDGENEST_MAIL_SECRET=1
+
+   Windows local : pour une clé DPAPI absente, choisir 1 (projet neuf),
+   3 (fichier app_key) ou 4 (saisie). SECRET_APP_KEY est ignoré.
+   Pour SMTP, le fournisseur doit fournir le mot de passe.
+
+3. Vérifier avec jdgenest init --check, sauvegarder les fichiers privés
+   et retirer les valeurs importées du .env avant jdgenest install.
+   Guide complet dans environnement/docs/secrets.md.

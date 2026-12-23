@@ -1,0 +1,61 @@
+name: Images ARM64
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Construire les deux images de la révision
+        shell: bash
+        run: |
+          set -euo pipefail
+          prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for target in site web; do
+            image="$prefix-$target:$GITHUB_SHA"
+            docker buildx build --platform linux/arm64 --load \
+              --file environnement/Dockerfile --target "$target" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --tag "$image" .
+            echo "${target^^}_IMAGE=$image" >> "$GITHUB_ENV"
+          done
+
+      - name: Vérifier Laravel sur SQLite isolé et contrôler Nginx
+        shell: bash
+        run: |
+          set -euo pipefail
+          smoke="$GITHUB_WORKSPACE/code/tests/smoke.php"
+          docker run --rm --pull never --network none --entrypoint php \
+            --mount "type=bind,source=$smoke,target=/srv/site/tests/smoke.php,readonly" \
+            --mount "type=bind,source=$smoke,target=/srv/site/.isolated-test,readonly" \
+            "$SITE_IMAGE" tests/smoke.php
+          docker run --rm --pull never --network none --entrypoint nginx "$WEB_IMAGE" -t
+          for image in "$SITE_IMAGE" "$WEB_IMAGE"; do
+            docker run --rm --pull never --network none --entrypoint sh "$image" \
+              -ec 'test -s /srv/site/public/build/manifest.json && cat /srv/site/public/build/manifest.json' \
+              > "$RUNNER_TEMP/${image##*/}.manifest"
+          done
+          cmp "$RUNNER_TEMP/${SITE_IMAGE##*/}.manifest" "$RUNNER_TEMP/${WEB_IMAGE##*/}.manifest"
+
+      - name: Publier les images testées dans GHCR
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          trap 'docker logout ghcr.io' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$SITE_IMAGE"
+          docker push "$WEB_IMAGE"

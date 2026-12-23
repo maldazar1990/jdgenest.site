@@ -2,6 +2,22 @@ param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Arguments)
 $ErrorActionPreference = 'Stop'
 if ($null -eq $Arguments -or $Arguments.Count -eq 0) { $Arguments = @('help') }
 if ($Arguments.Count -eq 1 -and $Arguments[0] -in '--help','-h') { $Arguments = @('help') }
+if ($Arguments[0] -in 'update','rollback') {
+    $action = $Arguments[0]
+    $rest = @($Arguments | Select-Object -Skip 1)
+    $mode = 'default'
+    if ($rest.Count -and $rest[0].StartsWith('--')) {
+        $mode = $rest[0].Substring(2)
+        $rest = @($rest | Select-Object -Skip 1)
+    }
+    if ($rest.Count -gt 1 -or ($rest.Count -and $rest[0].StartsWith('-'))) {
+        throw 'Usage : jdgenest update [--check|--full|--assets|--composer] [FICHIER] ou rollback --confirm-compatible [FICHIER]'
+    }
+    $options = @{ Action = $action; Mode = $mode }
+    if ($rest.Count) { $options.Config = $rest[0] }
+    & (Join-Path $PSScriptRoot 'environnement/scripts/site.ps1') @options
+    exit $LASTEXITCODE
+}
 if ($Arguments[0] -eq 'migrate-legacy') {
     $rest = @($Arguments | Select-Object -Skip 1)
     if ($rest.Count -ne 6 -or $rest[0] -ne '--env-file') { throw 'Usage : jdgenest migrate-legacy --env-file FICHIER SQL IMAGES STORAGE NOUVEAU_DOSSIER' }
@@ -55,17 +71,17 @@ if ($Arguments.Count -gt 0 -and $Arguments[0] -eq 'artisan') {
     & docker @compose site sh /usr/local/bin/site-start php artisan @artisanArgs
     exit $LASTEXITCODE
 }
-if ($Arguments.Count -gt 0 -and $Arguments[0] -eq 'init') {
-    if ($Arguments.Count -ge 2 -and $Arguments[1] -in '--fresh','--migration') {
-        if ($Arguments.Count -ne 3) { throw 'Usage : jdgenest init --fresh|--migration FICHIER_SERVEUR' }
-        $bash = Join-Path $env:ProgramFiles 'Git/bin/bash.exe'
-        $settings = (Resolve-Path -LiteralPath $Arguments[2]).Path.Replace('\','/')
-        & $bash (Join-Path $PSScriptRoot 'environnement/scripts/init.sh').Replace('\','/') $Arguments[1] $settings
-        exit $LASTEXITCODE
+if ($Arguments[0] -eq 'init') {
+    $options = @($Arguments | Select-Object -Skip 1)
+    if ($options.Count -gt 0 -and $options[0] -in '--help','-h') {
+        Get-Content -Encoding UTF8 (Join-Path $PSScriptRoot 'environnement/docs/init.txt')
+        exit 0
     }
-    if ($Arguments.Count -gt 2) { Write-Error 'Usage : jdgenest init [FICHIER]'; exit 64 }
-    if ($Arguments.Count -eq 2) { & (Join-Path $PSScriptRoot 'environnement/init.ps1') $Arguments[1] }
-    else { & (Join-Path $PSScriptRoot 'environnement/init.ps1') }
+    $bash = Join-Path $env:ProgramFiles 'Git/bin/bash.exe'
+    if (-not (Test-Path -LiteralPath $bash)) { throw 'Git Bash requis pour cet assistant.' }
+    $script = (Join-Path $PSScriptRoot 'environnement/scripts/init.sh').Replace('\','/')
+    $options = @($options | ForEach-Object { $_.Replace('\','/') })
+    & $bash $script --windows @options
     exit $LASTEXITCODE
 }
 & (Join-Path $PSScriptRoot 'environnement/site.ps1') @Arguments
