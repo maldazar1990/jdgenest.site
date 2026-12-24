@@ -1,13 +1,18 @@
 services:
   site:
     secrets: !override [db_password, redis_password]
+
     tmpfs:
       - /run/key:uid=33,gid=33,mode=0700
+
     environment:
       WINDOWS_KEY: "1"
+      APP_ENV: "local"
+      APP_DEBUG: "true"
       FIREWALL_ENABLED: "false"
-      LOG_CHANNEL: "null"
+      LOG_CHANNEL: "stderr"
       MAIL_MAILER: ${MAIL_MAILER:-${SITE_MAILER:-array}}
+
     volumes:
       - ./environnement/scripts/receive-key.php:/usr/local/bin/receive-key.php:ro
       - ./code/app:/srv/site/app:ro
@@ -15,3 +20,10 @@ services:
       - ./code/routes:/srv/site/routes:ro
       - ./code/resources/views:/srv/site/resources/views:ro
       - ./environnement/config/dev.ini:/usr/local/etc/php/conf.d/zzz-dev.ini:ro
+
+  web:
+    ports: !override
+      - "127.0.0.1:8000:8080"
+
+    volumes:
+      - ./environnement/config/nginx.dev.conf:/etc/nginx/conf.d/default.conf:ro

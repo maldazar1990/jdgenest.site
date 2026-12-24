@@ -1,4 +1,4 @@
-param([switch]$Build)
+﻿param([switch]$Build)
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 try {
@@ -18,7 +18,8 @@ try {
     docker @compose config --quiet
     if ($LASTEXITCODE) { throw 'Invalid configuration.' }
     if ($Build) {
-        & "$PSScriptRoot\construire.ps1"
+        docker @compose build site web
+        if ($LASTEXITCODE) { throw 'Construction impossible.' }
     }
     docker @compose up -d --no-build site
     if ($LASTEXITCODE) { throw 'PHP service unavailable.' }

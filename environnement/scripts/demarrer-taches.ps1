@@ -1,4 +1,4 @@
-param([ValidateSet('worker','scheduler')][string]$Service = 'worker')
+﻿param([ValidateSet('worker','scheduler')][string]$Service = 'worker')
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 try {

@@ -45,7 +45,8 @@ pull_pair() {
 }
 
 build_pair() {
-    local target context=. args=()
+    local target context=. args=() install_dev=false
+    case "$environment" in local|dev|development) install_dev=true ;; esac
     if [[ $(git rev-parse HEAD) != "$revision" ]]; then
         context="$work/context"
         mkdir -- "$context"
@@ -57,7 +58,7 @@ build_pair() {
         --composer) args=(--no-cache-filter deps) ;;
     esac
     for target in site web; do
-        docker buildx build --load ${args[@]+"${args[@]}"} --target "$target" -f "$context/environnement/Dockerfile" \
+        docker buildx build --load --build-arg "INSTALL_DEV=$install_dev" ${args[@]+"${args[@]}"} --target "$target" -f "$context/environnement/Dockerfile" \
             --iidfile "$work/$target" --label "org.opencontainers.image.revision=$revision" "$context"
     done
 }
@@ -96,7 +97,7 @@ sync_revision() {
         echo "Révision distante : $upstream. Aucune activation."
         exit 0
     fi
-    git diff --quiet HEAD "$upstream" -- docker-compose.yml environnement/async.yml 'environnement/config/*.defaults' \
+    git diff --quiet HEAD "$upstream" -- docker-compose.yml environnement/async.yml environnement/dev.yml environnement/prod.yml environnement/async-dev.yml 'environnement/config/*.defaults' \
         environnement/config/mail-secret.yml environnement/config/mail-secret-async.yml ||
         fail_release 'Configuration des services modifiée. Examiner et intégrer séparément avant la bascule.'
     revision=$upstream
@@ -132,6 +133,8 @@ release_main() {
         backups=$(cd "$backups" && pwd -P)
         [[ $backups != "$root" && $backups != "$root/"* ]] || fail_release 'Sauvegardes hors du dépôt uniquement.'
     fi
+    docker image tag "$current_site" "jdgenest-site:recovery-$project"
+    docker image tag "$current_web" "jdgenest-web:recovery-$project"
     if [[ $action == rollback ]]; then
         [[ -f $state.previous ]] || fail_release 'Aucune paire précédente enregistrée.'
         read -r next_site next_web < "$state.previous"

@@ -1,0 +1,5 @@
+services:
+  site:
+    image: jdgenest-site:dev-candidate
+  web:
+    image: jdgenest-web:dev-candidate

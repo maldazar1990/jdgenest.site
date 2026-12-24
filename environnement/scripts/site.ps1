@@ -83,7 +83,7 @@ try {
             }
         }
         'build' {
-            if ($isLocal) { & "$PSScriptRoot\construire.ps1" }
+            if ($isLocal) { & "$PSScriptRoot\construire.ps1" -Tag dev }
             else { docker @compose build site web }
         }
         'install' {
@@ -98,7 +98,8 @@ try {
             }
             docker @compose --profile worker --profile scheduler config --quiet
             if ($LASTEXITCODE) { throw 'Configuration Compose invalide.' }
-            docker @compose build site web
+            if ($isLocal) { & "$PSScriptRoot\construire.ps1" -Tag dev }
+            else { docker @compose build site web }
             if ($LASTEXITCODE) { throw 'Construction des images impossible.' }
             if ($isLocal) { & "$PSScriptRoot\demarrer.ps1" }
             else { docker @compose up -d --wait --no-build site web }
@@ -137,7 +138,7 @@ try {
                 $after = git rev-parse HEAD
                 if ($LASTEXITCODE) { throw 'Révision Git illisible.' }
                 if ($before -ne $after) {
-                    & "$PSScriptRoot\site.ps1" update -Mode $Mode
+                    & $PSCommandPath update -Mode $Mode
                     exit $LASTEXITCODE
                 }
             }

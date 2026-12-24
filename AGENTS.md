@@ -23,4 +23,27 @@ Privilégier les [commandes du projet](docs/commandes.md) via `jdgenest`. Si la 
 
 Consulter [développement](docs/development.md) pour les changements courants, [sécurité](docs/security.md) pour les accès, [données](docs/database.md) pour le schéma et [déploiement](docs/deployment.md) pour les opérations. Ne pas charger tout l'index par défaut.
 
-Choisir seulement les compétences pertinentes dans `.agents/skills/`. Déléguer les tâches indépendantes ou une vérification spécialisée lorsque leur valeur le justifie. Laravel Boost est limité à la recherche documentaire dans un processus isolé, voir [MCP](docs/mcp.md).
+Choisir seulement les compétences pertinentes dans `.agents/skills/`. Déléguer les tâches indépendantes ou une vérification spécialisée lorsque leur valeur le justifie. 
+
+## Laravel Boost et intelligence artificielle
+
+Laravel Boost est installé exclusivement dans l'environnement DEV. Consulter [MCP](docs/mcp.md) pour sa configuration.
+
+- Respecter les instructions générales de ce fichier et les conventions Laravel générées dans `code/AGENTS.md`.
+- Utiliser Laravel Boost pour rechercher la documentation correspondant aux versions réellement installées.
+- Privilégier les outils MCP pour inspecter les routes, les modèles, les dépendances et le schéma de données lorsque nécessaire.
+- Limiter les inspections aux environnements de développement autorisés et aux données synthétiques.
+- Ne jamais utiliser les outils MCP pour consulter les secrets, les données personnelles ou les données de production.
+- Ne pas utiliser Tinker, les requêtes SQL ou les outils d'exécution pour modifier des données sans autorisation.
+- Installer et actualiser les fichiers Boost depuis un environnement d'outillage DEV accessible en écriture, sans affaiblir les protections du conteneur principal.
+- Préserver les instructions personnalisées et les compétences existantes lors des mises à jour de Boost.
+
+### Gestion du contexte et des agents
+
+- Charger uniquement la documentation et les compétences nécessaires à la tâche.
+- Utiliser les compétences Laravel Boost disponibles dans `.agents/skills/`.
+- Utiliser `infer-conventions` pour documenter les conventions propres au projet.
+- Privilégier un agent unique pour les modifications simples.
+- Déléguer les analyses indépendantes aux agents spécialisés lorsque cela apporte une valeur mesurable.
+- Éviter les recherches répétitives, les lectures intégrales du dépôt et les appels MCP redondants.
+- Vérifier les recommandations générées par l'IA dans les sources du projet avant leur application.
