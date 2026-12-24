@@ -84,5 +84,5 @@ if ($Arguments[0] -eq 'init') {
     & $bash $script --windows @options
     exit $LASTEXITCODE
 }
-& (Join-Path $PSScriptRoot 'environnement/site.ps1') @Arguments
+& (Join-Path $PSScriptRoot 'environnement/scripts/site.ps1') @Arguments
 exit $LASTEXITCODE

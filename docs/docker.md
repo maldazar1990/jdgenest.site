@@ -1,6 +1,6 @@
 # Guide opérationnel Docker
 
-[Installer le projet](../../README.md) · [Choisir une commande](../../docs/commandes.md) · [Secrets](secrets.md) · [Sauvegardes](#sauvegarde-et-retour-arrière) · [Tests isolés](#tests-isolés) · [Déploiement](../../docs/deployment.md)
+[Installer le projet](../README.md) · [Choisir une commande](commandes.md) · [Secrets](secrets.md) · [Sauvegardes](#sauvegarde-et-retour-arrière) · [Tests isolés](#tests-isolés) · [Déploiement](deployment.md)
 
 ## Paramètres et tâches de fond
 
@@ -36,7 +36,7 @@ Organisation : `.env.example` décrit les réglages à personnaliser ; `environn
 
 Le fichier d'exemple expose les paramètres de file, de cache, de sessions et les limites du worker. Ne pas changer la connexion de file pendant que des tâches attendent sans plan de reprise. Le délai de nouvelle tentative doit dépasser le délai d'exécution du worker d'au moins dix secondes. Le Redis actuel est un cache volatil avec éviction. Ses verrous de planification peuvent aussi être évincés. Les sessions et la file restent sur stockage persistant.
 
-Sur le serveur, choisir la commande adaptée dans [la référence des lanceurs](../../docs/commandes.md#fichier-serveur-explicite). Avant de démarrer le worker ou le scheduler, identifier les processus équivalents déjà actifs. Le scheduler comprend une suppression hebdomadaire d’articles. Toute action en production demande une autorisation explicite.
+Sur le serveur, choisir la commande adaptée dans [la référence des lanceurs](commandes.md#fichier-serveur-explicite). Avant de démarrer le worker ou le scheduler, identifier les processus équivalents déjà actifs. Le scheduler comprend une suppression hebdomadaire d’articles. Toute action en production demande une autorisation explicite.
 
 `stop` arrête les services web et les deux profils de tâches. `restart` redémarre les services communs. `logs` affiche les 100 dernières lignes, qui peuvent contenir des données privées. Les secrets Linux doivent être fournis sous forme de fichiers privés par `SECRET_DIR`, comme indiqué dans le modèle de production. Le mécanisme Windows DPAPI ne s'applique pas à Linux. Le démarrage peut importer les secrets manquants et n'importe aucune base.
 
@@ -46,7 +46,7 @@ Le dossier `code/` contient Laravel et les sources frontales. Le dossier `enviro
 
 Sur un nouveau serveur Linux ou macOS disposant de Docker Compose, préparer `.env` et les fichiers de secrets avec l'aide de `jdgenest init`, puis exécuter `jdgenest install` depuis la racine. La construction installe les dépendances Composer et pnpm verrouillées et compile les assets dans les images ; Composer et pnpm ne sont pas requis sur l'hôte. `jdgenest start` démarre les images déjà construites sans les reconstruire ; utiliser `jdgenest install` pour construire et démarrer.
 
-Pour préparer une mise à jour, lancer `jdgenest update --check` et consulter le [guide de déploiement](../../docs/deployment.md#mise-à-jour-des-images). Avec `JDGENEST_GHCR`, le lanceur Bash récupère les deux images ARM64 du commit pour `install` et `update`. Sans registre, il utilise le cache Docker. Les dépendances suivent les fichiers de verrouillage. Les tâches déjà actives sont actualisées, les migrations restent séparées. Le serveur exige un dossier de sauvegarde privé en production. Prévoir une fenêtre sans écriture.
+Pour préparer une mise à jour, lancer `jdgenest update --check` et consulter le [guide de déploiement](deployment.md#mise-à-jour-des-images). Avec `JDGENEST_GHCR`, le lanceur Bash récupère les deux images ARM64 du commit pour `install` et `update`. Sans registre, il utilise le cache Docker. Les dépendances suivent les fichiers de verrouillage. Les tâches déjà actives sont actualisées, les migrations restent séparées. Le serveur exige un dossier de sauvegarde privé en production. Prévoir une fenêtre sans écriture.
 
 ## Démarrer sur le poste de développement
 
@@ -99,7 +99,7 @@ jdgenest restore /chemin/prive/nouvelle-sauvegarde
 
 Les deux commandes acceptent `--db` (MariaDB seulement), `--files` (images et stockage) ou `--all` (les deux, par défaut). Par exemple, `jdgenest backup --db /chemin/prive/sql` et `jdgenest restore --db /chemin/prive/sql`. Une restauration partielle peut aussi sélectionner les composants d'une sauvegarde complète. Elle crée toujours un projet isolé et vérifie les empreintes des archives sélectionnées. Pour restaurer une sauvegarde partielle, préciser le même choix de composants.
 
-Sous Windows, utiliser PowerShell avec Git Bash installé pour exécuter les mêmes commandes, avec un chemin Windows. Le profil par défaut est `jdgenest-dev`. Sur Linux et macOS, le profil par défaut utilise `.env`. Sur chaque système, `jdgenest backup --env-file FICHIER DOSSIER` et `jdgenest restore --env-file FICHIER DOSSIER` sélectionnent explicitement une configuration serveur. Les anciennes commandes Bash restent disponibles.
+Sous Windows, utiliser PowerShell avec Git Bash installé pour exécuter les mêmes commandes, avec un chemin Windows. Le profil par défaut est `jdgenest-dev`. Sur Linux et macOS, le profil par défaut utilise `.env`. Sur chaque système, `jdgenest backup --env-file FICHIER DOSSIER` et `jdgenest restore --env-file FICHIER DOSSIER` sélectionnent explicitement une configuration serveur. Les lanceurs du projet sont les points d’entrée des commandes.
 
 L'archive comprend `database.sql.gz`, `images.tar.gz`, `storage.tar.gz` et `SHA256SUMS`. Le nom de la base et l'utilisateur proviennent de la configuration MariaDB. La restauration utilise les volumes d'un projet neuf dont le nom est affiché, et ne remplace pas une installation active. Les images Docker du site doivent être disponibles pour restaurer les médias et le stockage.
 
@@ -153,7 +153,7 @@ Le projet de démonstration précédent a été retiré. Pour tester MariaDB et 
 
 ```powershell
 php environnement/scripts/init-local.php
-$test = @('--project-directory','.','--env-file','environnement/config/local.defaults','-f','environnement/services.yml')
+$test = @('--project-directory','.','--env-file','environnement/config/local.defaults','-f','docker-compose.yml')
 docker image tag jdgenest-site:dev jdgenest-site:review
 docker image tag jdgenest-web:dev jdgenest-web:review
 docker compose @test up -d --wait db redis
@@ -166,10 +166,10 @@ docker compose @test down
 
 ## Préparation du serveur
 
-Réutiliser les deux images de la même révision après revue, identifiées par empreinte. La configuration commune se trouve dans services.yml. Ne jamais transférer la surcharge dev.yml, les secrets Windows ou les données de test vers le serveur. Valider la syntaxe du modèle depuis la racine avec la commande suivante.
+Réutiliser les deux images de la même révision après revue, identifiées par empreinte. La configuration commune se trouve dans docker-compose.yml. Ne jamais transférer la surcharge dev.yml, les secrets Windows ou les données de test vers le serveur. Valider la syntaxe du modèle depuis la racine avec la commande suivante.
 
 ```sh
-docker compose --project-directory . --env-file environnement/config/production.example -f environnement/services.yml config --quiet
+docker compose --project-directory . --env-file environnement/config/production.example -f docker-compose.yml config --quiet
 ```
 
 Pour une future mise en service, préparer un fichier de paramètres hors dépôt et remplacer le domaine, le nom de projet, la version et le chemin privé. Fournir les secrets app_key, db_password, db_root et redis_password séparément, avec les droits de lecture adaptés à chaque service. Conserver la clé Laravel de la cible. Utiliser un mot de passe Redis hexadécimal. Configurer le proxy HTTPS local, les cookies sécurisés et le transport de courrier. Les variables d’initialisation MariaDB ne changent pas les mots de passe d’un volume existant.

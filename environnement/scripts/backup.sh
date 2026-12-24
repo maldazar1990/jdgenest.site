@@ -7,7 +7,7 @@ scope=all
 case ${1:-} in --db|--files|--all) scope=${1#--}; shift ;; esac
 
 if [[ $# -ne 2 || ! -f "$1" ]]; then
-    echo 'Usage: bash environnement/backup.sh FICHIER_PARAMETRES NOUVEAU_DOSSIER' >&2
+    echo 'Usage: jdgenest backup [--env-file FICHIER] NOUVEAU_DOSSIER' >&2
     exit 64
 fi
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"

@@ -3,7 +3,6 @@
 !pnpm-workspace.yaml
 !docker-compose.yml
 !environnement/dev.yml
-!environnement/services.yml
 regexes-*.php
 /code/vendor/
 /code/node_modules/

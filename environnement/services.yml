@@ -1,9 +1,0 @@
-﻿# Compatibilité des anciens scripts : la définition des services est à la racine.
-name: ${STACK_NAME:-jdgenest-dev}
-x-legacy-required:
-  - ${RELEASE:?RELEASE requis}
-  - ${SITE_URL:?SITE_URL requis}
-include:
-  - path: ./docker-compose.yml
-    project_directory: .
-    env_file: ./environnement/config/legacy.defaults

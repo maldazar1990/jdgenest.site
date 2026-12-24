@@ -11,6 +11,9 @@ source_dir=
 if [[ ${1:-} == --windows && ( $OSTYPE == msys* || $OSTYPE == cygwin* ) ]]; then windows=1; shift; fi
 case ${1:-} in
     -h|--help) cat "$root/environnement/docs/init.txt"; exit 0 ;;
+    --import-laravel)
+        [[ $# == 2 && -f $2 ]] || { echo 'Usage : jdgenest init --import-laravel FICHIER' >&2; exit 64; }
+        exec bash "$scripts/import-laravel-env.sh" "$2" "$root/.env.example" "$root/.env" ;;
     --from-dir)
         [[ $# -ge 2 && -d $2 ]] || { echo 'Indiquer le dossier source des secrets.' >&2; exit 64; }
         source_dir=$(cd -- "$2" && pwd); mode=from-dir; shift 2 ;;

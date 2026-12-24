@@ -7,7 +7,7 @@ scope=all
 case ${1:-} in --db|--files|--all) scope=${1#--}; shift ;; esac
 
 if [[ $# -ne 2 || ! -f "$1" || ! -d "$2" ]]; then
-    echo 'Usage: bash environnement/restore-isolated.sh FICHIER_PARAMETRES DOSSIER_SAUVEGARDE' >&2
+    echo 'Usage: jdgenest restore [--env-file FICHIER] DOSSIER_SAUVEGARDE' >&2
     exit 64
 fi
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"

@@ -1,6 +1,6 @@
 # Tests
 
-`code/tests/smoke.php` impose une copie isolée, refuse un fichier d'environnement et utilise SQLite en mémoire avec des données synthétiques. La commande Docker précise et le marqueur requis sont documentés dans [environnement/README.md](../environnement/README.md). SQLite ne valide pas tous les comportements MariaDB.
+`code/tests/smoke.php` impose une copie isolée, refuse un fichier d'environnement et utilise SQLite en mémoire avec des données synthétiques. La commande Docker précise et le marqueur requis sont documentés dans [guide Docker](docker.md). SQLite ne valide pas tous les comportements MariaDB.
 
 `environnement/scripts/check.php` vérifie MariaDB et une clé Redis éphémère dans le projet synthétique décrit par le guide. `code/tests/async.php` cible explicitement un projet Docker synthétique et teste la file et les échecs. Ne jamais l'exécuter contre le projet de développement contenant des données importées.
 

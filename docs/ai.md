@@ -6,7 +6,7 @@ Commencer par les [instructions du dépôt](../AGENTS.md). Repérer la tâche da
 
 | Question à résoudre | Source à vérifier |
 |---|---|
-| Quelle commande accepte le projet ? | [PowerShell](../jdgenest.ps1), [Bash](../jdgenest.sh), puis [scripts internes](../environnement/scripts/) |
+| Quelle commande accepte le projet ? | [PowerShell](../jdgenest.ps1), [Bash](../jdgenest.sh), puis [scripts internes](../environnement/scripts) |
 | Quelle configuration s’applique ? | [Compose](../docker-compose.yml), [profil Windows](../environnement/dev.yml), [tâches](../environnement/async.yml) et modèles sans secrets |
 | Quelle version est utilisée ? | [Verrouillage PHP](../code/composer.lock), [verrouillage JS](../code/pnpm-lock.yaml) et [images Docker](../environnement/Dockerfile) |
 | Comment vérifier le résultat ? | [Tests isolés](testing.md) et contrôles ciblés du diff |

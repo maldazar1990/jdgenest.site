@@ -17,7 +17,7 @@ if [[ ${1:-} == update || ${1:-} == rollback ]]; then
     set -- "$action" "${1:-$root/.env}"
 fi
 if [[ $# -ne 2 ]]; then
-    echo "Usage: bash environnement/site.sh ACTION FICHIER" >&2
+    echo "Usage: bash jdgenest.sh ACTION FICHIER" >&2
     exit 64
 fi
 if [[ -f "$1" ]]; then
@@ -61,7 +61,7 @@ case "$action" in
         done ;;
     build) "${compose[@]}" build site web ;;
     install)
-        bash "$root/environnement/init.sh" --non-interactive "$settings"
+        bash "$root/environnement/scripts/init.sh" --non-interactive "$settings"
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
         source "$root/environnement/scripts/release.sh"
         release_config

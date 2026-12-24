@@ -7,6 +7,7 @@ JDGENEST — Initialisation des secrets Docker
   --secrets          Ouvrir le menu même si tout est présent
   --fresh            Générer pour un projet neuf, dossier inexistant
   --from-env         Importer les champs SECRET_* du fichier choisi
+  --import-laravel FICHIER  Cr?er .env depuis un mod?le et les r?glages Laravel portables
   --from-dir DOSSIER Importer les fichiers originaux depuis DOSSIER
   --manual           Saisir et confirmer les valeurs sans les afficher
   --check            Contrôler sans modifier les fichiers
@@ -38,4 +39,4 @@ JDGENEST — Initialisation des secrets Docker
 
 3. Vérifier avec jdgenest init --check, sauvegarder les fichiers privés
    et retirer les valeurs importées du .env avant jdgenest install.
-   Guide complet dans environnement/docs/secrets.md.
+   Guide complet dans docs/secrets.md.

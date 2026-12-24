@@ -42,15 +42,15 @@ Ouvrir [le site local](http://127.0.0.1:8000). En cas de problème, lancer `.\jd
 
 ### Où changer une variable de configuration ?
 
-Le `.env` à la racine fournit les paramètres à Compose. Pour ajouter une variable, la documenter dans [le modèle](../.env.example), la transmettre au service concerné dans [docker-compose.yml](../docker-compose.yml) et la lire avec `env()` dans un fichier de [configuration Laravel](../code/config/). Dans le code applicatif, utiliser `config()`. Vérifier aussi [les tâches de fond](../environnement/async.yml) si elles utilisent ce réglage.
+Le `.env` à la racine fournit les paramètres à Compose. Pour ajouter une variable, la documenter dans [le modèle](../.env.example), la transmettre au service concerné dans [docker-compose.yml](../docker-compose.yml) et la lire avec `env()` dans un fichier de [configuration Laravel](../code/config). Dans le code applicatif, utiliser `config()`. Vérifier aussi [les tâches de fond](../environnement/async.yml) si elles utilisent ce réglage.
 
-Après une modification des paramètres Compose, utiliser `.\jdgenest.ps1 apply`. Pour un secret manquant, ouvrir `.\jdgenest.ps1 init --secrets`. L’assistant conserve les fichiers existants. Voir le [guide des secrets](../environnement/docs/secrets.md).
+Après une modification des paramètres Compose, utiliser `.\jdgenest.ps1 apply`. Pour un secret manquant, ouvrir `.\jdgenest.ps1 init --secrets`. L’assistant conserve les fichiers existants. Voir le [guide des secrets](secrets.md).
 
 d## Pages et styles
 
 ### Où modifier une page ou un composant Livewire ?
 
-Partir de [routes/web.php](../code/routes/web.php), suivre le contrôleur puis la vue Blade. Le [guide Laravel](development.md) suit la page À propos de la route jusqu’au fichier HTML. Les composants interactifs se trouvent dans [app/Http/Livewire](../code/app/Http/Livewire/).
+Partir de [routes/web.php](../code/routes/web.php), suivre le contrôleur puis la vue Blade. Le [guide Laravel](development.md) suit la page À propos de la route jusqu’au fichier HTML. Les composants interactifs se trouvent dans [app/Http/Livewire](../code/app/Http/Livewire).
 
 Sous Windows, une modification dans `app/`, `routes/`, `config/` ou `resources/views/` est visible après rechargement. Ces dossiers sont montés en lecture seule dans le conteneur. Éditer les sources sur le poste.
 
@@ -185,7 +185,7 @@ Consulter le guide de mise à niveau Laravel correspondant à la version cible. 
 
 ### Comment ajouter une table ?
 
-Créer une **nouvelle migration** dans [code/database/migrations](../code/database/migrations/). Les nouvelles migrations doivent être enregistrées sur le poste pour être incluses dans Git et dans les images. Exemple de fichier `2026_12_23_120000_create_article_notes_table.php`, avec un horodatage à adapter.
+Créer une **nouvelle migration** dans [code/database/migrations](../code/database/migrations). Les nouvelles migrations doivent être enregistrées sur le poste pour être incluses dans Git et dans les images. Exemple de fichier `2026_12_23_120000_create_article_notes_table.php`, avec un horodatage à adapter.
 
 ```php
 <?php

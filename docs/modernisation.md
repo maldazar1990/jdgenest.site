@@ -33,7 +33,7 @@ Le test `tests/smoke.php` exige un marqueur de copie isolée, refuse une configu
 
 ## Docker avec MariaDB et Redis
 
-Le [guide Docker](../environnement/README.md) décrit la construction, les migrations, les tests isolés, le démarrage et le retour arrière. Le site Docker utilise PHP-FPM 8.6.1, Nginx 1.30.9, MariaDB 11.8.10 et Redis 8.12.2 via Predis 3.8.2. Le projet de développement écoute sur http://127.0.0.1:8000/. La base SQLite en mémoire est réservée à la suite de tests isolée.
+Le [guide Docker](docker.md) décrit la construction, les migrations, les tests isolés, le démarrage et le retour arrière. Le site Docker utilise PHP-FPM 8.6.1, Nginx 1.30.9, MariaDB 11.8.10 et Redis 8.12.2 via Predis 3.8.2. Le projet de développement écoute sur http://127.0.0.1:8000/. La base SQLite en mémoire est réservée à la suite de tests isolée.
 
 ## Formulaires et vérifications
 

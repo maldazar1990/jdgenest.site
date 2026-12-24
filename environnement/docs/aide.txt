@@ -3,15 +3,15 @@ JDGENEST.SITE — GESTION DOCKER
 Depuis la racine du dépôt, les mêmes actions sont disponibles sur chaque système.
 
 Windows, configuration de développement locale
-  .\environnement\site.ps1 help
-  .\environnement\site.ps1 ACTION
+  .\jdgenest.ps1 help
+  .\jdgenest.ps1 ACTION
 
 Windows, fichier de paramètres explicite
-  .\environnement\site.ps1 ACTION C:\chemin\site.defaults
+  .\jdgenest.ps1 ACTION C:\chemin\site.defaults
 
 Linux ou macOS
-  bash environnement/site.sh help
-  bash environnement/site.sh ACTION /chemin/site.defaults
+  bash jdgenest.sh help
+  bash jdgenest.sh ACTION /chemin/site.defaults
 
 Actions
   init [FICHIER]  Préparer la configuration et guider la création des secrets
@@ -49,7 +49,7 @@ Actions
   stop-scheduler  Arrêter le planificateur
 
 Pour init et artisan, utiliser le lanceur racine jdgenest. Sur Windows, utiliser PowerShell pour la dev DPAPI ; Git Bash utilise le profil serveur.
-Les anciennes commandes restent disponibles. Le fichier de paramètres Unix
+Le fichier de paramètres Unix
 se base sur environnement/config/production.example. Consulter docs/commandes.md
 pour les prérequis, les limites et les commandes Artisan.
 
@@ -57,8 +57,6 @@ Sauvegarde et restauration isolée (PowerShell avec Git Bash, Linux, macOS)
   jdgenest backup [--env-file FICHIER] [--db|--files|--all] NOUVEAU_DOSSIER
   jdgenest restore [--env-file FICHIER] [--db|--files|--all] DOSSIER_SAUVEGARDE
   --db : MariaDB ; --files : images et stockage ; --all : les deux (défaut)
-  bash environnement/backup.sh FICHIER NOUVEAU_DOSSIER
-  bash environnement/restore-isolated.sh FICHIER DOSSIER_SAUVEGARDE
 
 La cohérence base et fichiers nécessite une fenêtre sans écriture. Restaurer
 uniquement une sauvegarde fiable, après lecture du guide Docker.

@@ -21,7 +21,7 @@ Ouvrir [le site local](http://127.0.0.1:8000) si le port par défaut est conserv
 2. Ouvrir [PageController.php](../code/app/Http/Controllers/PageController.php) pour voir les données envoyées à la vue `theme.blog.about`.
 3. Modifier [about.blade.php](../code/resources/views/theme/blog/about.blade.php), enregistrer et recharger [la page locale](http://127.0.0.1:8000/about).
 
-Pour une interaction dans l’administration, chercher le composant dans [app/Http/Livewire](../code/app/Http/Livewire/) et suivre la vue retournée par sa méthode `render()`.
+Pour une interaction dans l’administration, chercher le composant dans [app/Http/Livewire](../code/app/Http/Livewire) et suivre la vue retournée par sa méthode `render()`.
 
 ## Reconstruire les images
 

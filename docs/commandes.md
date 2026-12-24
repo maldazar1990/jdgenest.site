@@ -4,7 +4,7 @@
 
 ## Choisir le lanceur
 
-Depuis la racine Git, utiliser PowerShell pour le profil Windows local et Bash pour le profil serveur. Les exemples avec `jdgenest` supposent la [fonction facultative du terminal](../environnement/docs/README.md#secrets-docker).
+Depuis la racine Git, utiliser PowerShell pour le profil Windows local et Bash pour le profil serveur. Les exemples avec `jdgenest` supposent la [fonction facultative du terminal](docker.md#secrets-docker).
 
 | Besoin | Windows local | Serveur Linux |
 |---|---|---|
@@ -18,7 +18,7 @@ Sous Bash, omettre le fichier pour utiliser le `.env` racine. Sous PowerShell, u
 
 | Action | Effet |
 | --- | --- |
-| `init` | Prépare `.env` et guide la création des [secrets Docker](../environnement/docs/secrets.md). |
+| `init` | Prépare `.env` et guide la création des [secrets Docker](secrets.md). |
 | `build` | Construit les images locales sans démarrer de service. |
 | `config` | Vérifie la configuration Compose. |
 | `doctor` | Vérifie les prérequis, secrets et connexions Laravel, MariaDB, Redis et Nginx des services actifs. |
@@ -64,7 +64,7 @@ Pour `init`, `status`, `install` et `update`, placer le fichier en dernier. Pour
 | Créer une sauvegarde complète | `bash jdgenest.sh backup --env-file /etc/jdgenest/site.defaults --all /chemin/nouveau-dossier` |
 | Tester une archive dans un projet isolé | `bash jdgenest.sh restore --env-file /etc/jdgenest/site.defaults /chemin/archive` |
 
-Consulter les [conditions de sauvegarde et de restauration](../environnement/docs/README.md#sauvegarde-et-retour-arrière) avant d’utiliser ces deux dernières commandes.
+Consulter les [conditions de sauvegarde et de restauration](docker.md#sauvegarde-et-retour-arrière) avant d’utiliser ces deux dernières commandes.
 
 ## Commandes métier Artisan
 
@@ -86,7 +86,7 @@ exécution. Les horaires automatiques sont dans `code/app/Console/Kernel.php`.
 ## Tests et sauvegardes
 
 Les commandes de tests synthétiques figurent dans [tests](testing.md) et le
-[guide Docker](../environnement/README.md). Le script historique
+[guide Docker](docker.md). Le script historique
 `code/tests/isolated.ps1` doit encore être vérifié depuis le déplacement du
 dépôt. Les commandes Bash de sauvegarde et de restauration isolée ainsi que
-leurs limites figurent dans le [guide Docker](../environnement/README.md).
+leurs limites figurent dans le [guide Docker](docker.md).

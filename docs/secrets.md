@@ -55,7 +55,7 @@ Chaque ligne est une alternative. Le fichier final est facultatif. Les options e
 
 Utiliser un dossier privé hors dépôt, avec un parent existant. Sous Unix, l’import exige un dossier appartenant au compte courant en mode 0700. Les fichiers sont lisibles par les utilisateurs des conteneurs grâce au montage Docker. Sous Windows, vérifier les droits du dossier dans le profil utilisateur. L’assistant ne corrige pas les permissions existantes.
 
-Pour le format des valeurs et les précautions relatives au texte en clair, voir le [guide opérationnel](README.md#secrets-docker). Les contrôles des fichiers existants portent sur leur présence, leur taille et leur lisibilité côté hôte. Ils ne valident ni les identifiants auprès des services ni le déchiffrement des données. Une interruption peut laisser une partie des fichiers créés. Vérifier avec `--check` avant de reprendre.
+Pour le format des valeurs et les précautions relatives au texte en clair, voir le [guide opérationnel](docker.md#secrets-docker). Les contrôles des fichiers existants portent sur leur présence, leur taille et leur lisibilité côté hôte. Ils ne valident ni les identifiants auprès des services ni le déchiffrement des données. Une interruption peut laisser une partie des fichiers créés. Vérifier avec `--check` avant de reprendre.
 
 Tests synthétiques sans démarrage de conteneurs depuis la racine :
 

@@ -6,7 +6,7 @@ Site personnel et blogue de Jean-Daniel Genest. Le site public présente les art
 
 [Développement Windows](#installer-en-développement) · [Laravel](#développer-avec-laravel) · [Production Linux](#installer-en-production) · [Commandes](#commandes-principales) · [Documentation](docs/README.md)
 
-L’application [Laravel 13](code/) utilise Blade et Livewire 3. Nginx sert les fichiers et transmet les requêtes PHP à PHP-FPM. MariaDB conserve les données et Redis gère le cache. Docker construit les images avec Composer pour PHP et pnpm/Vite pour le JavaScript et le Sass.
+L’application [Laravel 13](code) utilise Blade et Livewire 3. Nginx sert les fichiers et transmet les requêtes PHP à PHP-FPM. MariaDB conserve les données et Redis gère le cache. Docker construit les images avec Composer pour PHP et pnpm/Vite pour le JavaScript et le Sass.
 
 ## Installer en développement
 
@@ -20,7 +20,7 @@ Après avoir cloné le dépôt, ouvrir PowerShell à la racine, là où se trouv
 .\jdgenest.ps1 init
 ```
 
-Pour un projet neuf sans données à reprendre, choisir **1** pour générer les secrets. Si une base ou une sauvegarde existe déjà, récupérer la clé Laravel et les mots de passe d’origine avec le [guide des secrets](environnement/docs/secrets.md).
+Pour un projet neuf sans données à reprendre, choisir **1** pour générer les secrets. Si une base ou une sauvegarde existe déjà, récupérer la clé Laravel et les mots de passe d’origine avec le [guide des secrets](docs/secrets.md).
 
 **2. Configurer le navigateur local**
 
@@ -47,14 +47,14 @@ Vérifier avec `.\jdgenest.ps1 doctor`, puis ouvrir [le site local](http://127.0
 
 ## Développer avec Laravel
 
-Modifier les sources dans [code/](code/) et lancer les commandes depuis la racine Git.
+Modifier les sources dans [code/](code) et lancer les commandes depuis la racine Git.
 
 | Je modifie… | Où travailler | Pour voir le résultat sous Windows |
 |---|---|---|
-| Une route ou un contrôleur | [Routes](code/routes/web.php) et [contrôleurs](code/app/Http/Controllers/) | Recharger la page |
-| Une vue ou un composant | [Blade](code/resources/views/) et [Livewire](code/app/Http/Livewire/) | Recharger la page |
-| Du JavaScript ou du Sass | [JS](code/resources/js/) et [Sass](code/resources/sass/) | Lancer `build`, puis `start` |
-| Une dépendance ou une migration | [Application](code/) et [migrations](code/database/migrations/) | Reconstruire puis vérifier le schéma séparément |
+| Une route ou un contrôleur | [Routes](code/routes/web.php) et [contrôleurs](code/app/Http/Controllers) | Recharger la page |
+| Une vue ou un composant | [Blade](code/resources/views) et [Livewire](code/app/Http/Livewire) | Recharger la page |
+| Du JavaScript ou du Sass | [JS](code/resources/js) et [Sass](code/resources/sass) | Lancer `build`, puis `start` |
+| Une dépendance ou une migration | [Application](code) et [migrations](code/database/migrations) | Reconstruire puis vérifier le schéma séparément |
 
 Pour compiler les modifications locales, même si elles ne sont pas encore commitées, puis les afficher dans le navigateur, exécuter ces deux commandes.
 
@@ -71,7 +71,7 @@ Sur un serveur Linux, prévoir Git, Bash, Docker avec Compose et Buildx, OpenSSL
 
 1. Copier le [modèle serveur](environnement/config/production.example) hors du dépôt dans un emplacement privé, par exemple `/etc/jdgenest/site.defaults`. Adapter le domaine HTTPS, `STACK_NAME`, `RELEASE`, `SECRET_DIR` et `JDGENEST_BACKUP_DIR`. Préparer le dossier de sauvegarde.
 2. Pour éviter de compiler sur le Raspberry Pi, renseigner `JDGENEST_GHCR` après publication des deux images du commit. Si le champ est absent, Docker construit les images sur le serveur.
-3. Sur une **installation neuve uniquement**, avec un dossier de secrets encore inexistant, exécuter les commandes suivantes. Pour une reprise, [importer les secrets originaux](environnement/docs/secrets.md) et utiliser `init --migration` à la place de `init --fresh`.
+3. Sur une **installation neuve uniquement**, avec un dossier de secrets encore inexistant, exécuter les commandes suivantes. Pour une reprise, [importer les secrets originaux](docs/secrets.md) et utiliser `init --migration` à la place de `init --fresh`.
 
 ```bash
 config=/etc/jdgenest/site.defaults

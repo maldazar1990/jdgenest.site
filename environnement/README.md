@@ -1,3 +1,3 @@
 # Environnement Docker
 
-Consulter le [guide opérationnel](docs/README.md) pour la configuration, les commandes et les sauvegardes.
+Le [guide op?rationnel Docker](../docs/docker.md) se trouve dans la documentation du projet.
