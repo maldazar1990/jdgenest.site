@@ -33,10 +33,12 @@ readonly_mode=0
 case $mode in check|check-only|migration) readonly_mode=1 ;; esac
 if (( $# )); then
     windows=0
+    [[ ! -L $1 ]] || { echo 'Lien de configuration refusé.' >&2; exit 1; }
     [[ -f $1 ]] || { echo 'Configuration introuvable.' >&2; exit 1; }
     settings="$(cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")"
 else
     settings="$root/.env"
+    [[ ! -L $settings ]] || { echo 'Lien .env refusé.' >&2; exit 1; }
     if [[ ! -f $settings ]]; then
         (( ! readonly_mode )) || { echo '.env absent. Lancer jdgenest init.' >&2; exit 1; }
         (set -C; cat "$root/.env.example" > "$settings")
@@ -56,13 +58,34 @@ else
         done
     fi
 fi
+[[ ! -L $settings ]] || { echo 'Lien .env refusé.' >&2; exit 1; }
+# Read environment names without executing dotenv.
+read_env_name() {
+    local value
+    value=$(sed -nE "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=[[:space:]]*([^#]*).*/\2/p" "$settings" | tr -d "\"'\r" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+    case "$value" in
+        '') return 0 ;;
+        local|dev|development) echo dev ;;
+        production|prod) echo prod ;;
+        *) echo "Valeur $1 invalide ou dupliquée." >&2; return 1 ;;
+    esac
+}
+site_mode=$(read_env_name SITE_ENV)
+app_mode=$(read_env_name APP_ENV)
+if [[ -n $site_mode && -n $app_mode && $site_mode != "$app_mode" ]]; then
+    echo 'SITE_ENV et APP_ENV incompatibles.' >&2; exit 1
+fi
+profile=${site_mode:-$app_mode}
+[[ -n $profile ]] || { echo 'SITE_ENV ou APP_ENV requis.' >&2; exit 1; }
+if [[ $profile == prod ]]; then windows=0; export SITE_ENV=production APP_ENV=production; else export SITE_ENV=local APP_ENV=local; fi
+export JDGENEST_ENV="$profile"
 cd "$root"
 docker compose version >/dev/null || { echo 'Docker Compose indisponible.' >&2; exit 1; }
-docker info --format '{{.OSType}}' >/dev/null || { echo 'Moteur Docker inaccessible.' >&2; exit 1; }
+[[ $(docker info --format '{{.OSType}}' 2>/dev/null) == linux ]] || { echo 'Moteur Docker Linux inaccessible.' >&2; exit 1; }
 compose=(docker compose --project-directory "$root")
 if (( windows )); then compose+=(--env-file "$root/environnement/config/dev.defaults" -p jdgenest-dev); fi
 compose+=(--env-file "$settings" -f "$root/docker-compose.yml")
-if (( windows )); then compose+=(-f "$root/environnement/dev.yml"); fi
+compose+=(-f "$root/environnement/$profile.yml")
 if [[ ${JDGENEST_MAIL_SECRET:-0} == 1 ]]; then compose+=(-f "$root/environnement/config/mail-secret.yml"); fi
 # Keep Compose values out of diagnostics, including malformed dotenv lines.
 if ! resolved=$("${compose[@]}" config 2>/dev/null); then
@@ -84,5 +107,6 @@ else
     files+=(app_key)
 fi
 if [[ ${JDGENEST_MAIL_SECRET:-0} == 1 ]]; then files+=(mail_password); fi
+[[ ! -L $key_dir ]] || { echo 'Lien vers le dossier de clés refusé.' >&2; exit 1; }
 source "$scripts/secrets-menu.sh"
 run_init

@@ -89,7 +89,9 @@ run_init() {
                     '5. Afficher les instructions' '6. Vérifier à nouveau' '0. Quitter'
                 IFS= read -r -p 'Choix : ' choice || return 1
                 case $choice in
-                    0) return 0 ;;
+                    0)
+                        if (( ${#missing[@]} )); then echo 'Initialisation annulée.' >&2; return 1; fi
+                        return 0 ;;
                     1) method=generate ;;
                     2)
                         method=from-env
