@@ -1,62 +1,122 @@
-JDGENEST.SITE — GESTION DOCKER
+JDGENEST.SITE - GESTION DOCKER
+=============================
 
-Depuis la racine du dépôt, les mêmes actions sont disponibles sur chaque système.
+Gestion portable sous Windows, Linux et macOS.
+Architectures AMD64 et ARM64 selon les images disponibles.
 
-Windows, configuration de développement locale
-  .\jdgenest.ps1 help
-  .\jdgenest.ps1 ACTION
+UTILISATION
+-----------
 
-Windows, fichier de paramètres explicite
-  .\jdgenest.ps1 ACTION C:\chemin\site.defaults
+Depuis la racine du depot :
 
-Linux ou macOS
-  bash jdgenest.sh help
-  bash jdgenest.sh ACTION /chemin/site.defaults
+  Windows (PowerShell)
+    .\jdgenest.ps1 ACTION
 
-Actions
-  init [FICHIER]  Préparer la configuration et guider la création des secrets
-  init --secrets  Ouvrir le menu même si tous les secrets existent
-  init --help     Décrire les méthodes et les fichiers attendus
-  init --check    Vérifier sans rien créer
-  init --from-env Importer les champs SECRET_* manquants
-  init --from-dir DOSSIER  Importer les fichiers originaux
-  init --manual   Saisir et confirmer les secrets
-  init --non-interactive  Préparer et importer sans question
-  init --fresh    Générer les secrets d'un nouveau projet serveur
-  init --migration Vérifier les secrets de la migration
-  artisan ...     Exécuter Artisan ; --env-file FICHIER pour un serveur
-  backup DOSSIER  Sauvegarder MariaDB, images et stockage dans un nouveau dossier
-  restore DOSSIER Restaurer les trois archives dans un projet isolé
-  config          Valider la configuration Compose
-  doctor          Diagnostiquer la configuration et les services actifs
-  apply           Appliquer la configuration avec les images existantes
-  migrate-legacy  Archiver un export SQL, images et stockage puis restaurer isolément
-  install         Valider, construire les images et démarrer les services
-  start           Démarrer les services sans reconstruire les images
-  update          Actualiser le site et les tâches actives (cache local ou GHCR)
-  update --check  Comparer avec la branche suivie sans déployer
-  update --full   Forcer une reconstruction complète en mode local
-  update --assets Forcer la compilation frontend en mode local
-  update --composer  Forcer l’installation Composer en mode local
-  rollback --confirm-compatible  Réactiver les images précédentes, données inchangées
-  stop            Arrêter les services et les tâches de fond
-  restart         Redémarrer le site et le serveur web
-  status          Afficher l'état de tous les services
-  logs            Afficher les 100 dernières lignes de journaux
-  worker          Démarrer le worker de la file
-  scheduler       Démarrer le planificateur
-  stop-worker     Arrêter le worker
-  stop-scheduler  Arrêter le planificateur
+  Linux et macOS (Bash)
+    bash jdgenest.sh ACTION
 
-Pour init et artisan, utiliser le lanceur racine jdgenest. Sur Windows, utiliser PowerShell pour la dev DPAPI ; Git Bash utilise le profil serveur.
-Le fichier de paramètres Unix
-se base sur environnement/config/production.example. Consulter docs/commandes.md
-pour les prérequis, les limites et les commandes Artisan.
+  Lanceur installe
+    jdgenest ACTION
 
-Sauvegarde et restauration isolée (PowerShell avec Git Bash, Linux, macOS)
-  jdgenest backup [--env-file FICHIER] [--db|--files|--all] NOUVEAU_DOSSIER
-  jdgenest restore [--env-file FICHIER] [--db|--files|--all] DOSSIER_SAUVEGARDE
-  --db : MariaDB ; --files : images et stockage ; --all : les deux (défaut)
+  Configuration explicite
+    .\jdgenest.ps1 ACTION FICHIER
+    bash jdgenest.sh ACTION FICHIER
 
-La cohérence base et fichiers nécessite une fenêtre sans écriture. Restaurer
-uniquement une sauvegarde fiable, après lecture du guide Docker.
+CONFIGURATION ET SECRETS
+------------------------
+
+  init                    Preparer la configuration et les secrets
+  init --help             Afficher les methodes d'initialisation
+  init --check            Verifier sans rien modifier
+  init --secrets          Ouvrir le menu de gestion des secrets
+  init --from-env         Importer les champs SECRET_* manquants
+  init --from-dir DIR     Importer les secrets depuis un dossier
+  init --manual           Saisir et confirmer les secrets
+  init --non-interactive  Initialiser sans interaction
+  init --fresh            Generer les secrets d'un nouveau projet
+  init --migration        Verifier les secrets avant migration
+  config                  Valider la configuration Compose
+  doctor                  Diagnostiquer les services actifs
+  apply                   Appliquer la configuration existante
+
+  Modes de gestion des secrets :
+
+    SECRET_MODE=env       Secrets definis dans le fichier .env
+    SECRET_MODE=file      Secrets stockes dans SECRET_DIR
+
+  Les modes sont independants du systeme d'exploitation
+  et de l'environnement DEV ou PROD.
+
+INSTALLATION ET SERVICES
+------------------------
+
+  install                 Construire et demarrer les services
+  build                   Construire les images Docker
+  start                   Demarrer sans reconstruire les images
+  stop                    Arreter les services et les taches
+  restart                 Redemarrer le site et le serveur web
+  status                  Afficher l'etat des services
+  logs                    Afficher les 100 dernieres lignes
+
+MISE A JOUR
+-----------
+
+  update                  Actualiser le site et les taches actives
+  update --check          Verifier sans deployer
+  update --full           Forcer une reconstruction complete
+  update --assets         Forcer la compilation frontend
+  update --composer       Forcer l'installation Composer
+
+  rollback --confirm-compatible
+                          Reactiver les images precedentes
+
+  Le rollback ne modifie pas les donnees.
+  Les options de reconstruction concernent le mode local.
+
+SAUVEGARDE ET RESTAURATION
+-------------------------
+
+  backup DOSSIER          Sauvegarder les donnees persistantes
+  restore DOSSIER         Restaurer dans un projet isole
+  migrate-legacy          Importer un ancien site non conteneurise
+
+  Options de backup et restore :
+
+    --env-file FICHIER    Utiliser une configuration specifique
+    --db                  MariaDB uniquement
+    --files               Images et stockage Laravel uniquement
+    --all                 Toutes les donnees (defaut)
+
+  Exemples :
+
+    jdgenest backup --all DOSSIER
+    jdgenest restore --all DOSSIER
+
+  Les secrets doivent etre sauvegardes separement.
+  Une fenetre sans ecriture est necessaire pour garantir
+  la coherence entre la base de donnees et les fichiers.
+
+LARAVEL ET TACHES DE FOND
+------------------------
+
+  artisan ...             Executer une commande Artisan
+  worker                  Demarrer le worker
+  scheduler               Demarrer le planificateur
+  stop-worker             Arreter le worker
+  stop-scheduler          Arreter le planificateur
+
+  Artisan accepte --env-file FICHIER.
+
+DOCUMENTATION
+-------------
+
+  docs/commandes.md
+    Prerequis, configuration, migration et restauration.
+
+  environnement/config/production.example
+    Exemple de configuration serveur.
+
+  Sous Windows, certaines operations necessitent Git Bash.
+
+  Ne jamais versionner les secrets.
+  Restaurer uniquement des sauvegardes fiables.

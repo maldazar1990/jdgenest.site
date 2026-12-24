@@ -1,3 +1,4 @@
+SECRET_MODE=file
 STACK_NAME=jdgenest-production
 RELEASE=replace-with-reviewed-tag
 SITE_ENV=production

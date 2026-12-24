@@ -98,7 +98,7 @@ sync_revision() {
         exit 0
     fi
     git diff --quiet HEAD "$upstream" -- docker-compose.yml environnement/async.yml environnement/dev.yml environnement/prod.yml environnement/async-dev.yml 'environnement/config/*.defaults' \
-        environnement/config/mail-secret.yml environnement/config/mail-secret-async.yml ||
+        environnement/config/mail-secret*.yml environnement/secrets-*.yml ||
         fail_release 'Configuration des services modifiée. Examiner et intégrer séparément avant la bascule.'
     revision=$upstream
 }

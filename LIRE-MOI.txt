@@ -1,0 +1,18 @@
+CORRECTION — gestion des secrets
+
+Copier docker-compose.yml et le dossier environnement dans le projet, après sauvegarde.
+Ne pas remplacer le .env existant : le ZIP ne contient que .env.example.
+Dans le .env existant, corriger SSTACK_NAME en STACK_NAME et ajouter SECRET_MODE=env.
+Renseigner SECRET_APP_KEY avec la clé Laravel ORIGINALE, ainsi que les trois mots de passe existants.
+Ne pas régénérer la clé ni les mots de passe pour une base restaurée.
+Pour le mode file : SECRET_MODE=file et SECRET_DIR=chemin absolu du dossier privé.
+Le dossier doit contenir app_key, db_password, db_root, redis_password (et mail_password si activé).
+Les deux modes utilisent /run/secrets via Docker Compose. En mode env, Compose lit les valeurs du dotenv.
+Les commandes jdgenest restent identiques. Les commandes docker compose manuelles doivent inclure
+-f environnement/secrets-env.yml ou -f environnement/secrets-file.yml.
+DPAPI n'est plus utilisé au démarrage. Les utilitaires historiques sont conservés pour récupération.
+Après configuration : jdgenest stop, jdgenest init, jdgenest config, jdgenest install, jdgenest doctor.
+Ne pas utiliser down -v. Vérifier les volumes existants avant installation.
+Validation effectuée : bash -n, syntaxe YAML, tests unitaires init et prepare-secrets.
+Non validé : Docker Compose réel, PowerShell, démarrage, sauvegarde/restauration, release.
+Le lanceur racine jdgenest.ps1/jdgenest.sh n'était pas fourni dans cette archive ; vérifier qu'il délègue aux scripts.

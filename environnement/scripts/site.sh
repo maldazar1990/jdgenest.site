@@ -67,13 +67,15 @@ compose=(
     -f docker-compose.yml
     -f "$override"
 )
+source "$root/environnement/scripts/secret-mode.sh"
+compose+=(-f "$root/environnement/secrets-$secret_mode.yml")
 async=(-f environnement/async.yml)
 if [[ "$mode" == dev ]]; then
     async+=(-f environnement/async-dev.yml)
 fi
 # Secrets de messagerie
 if [[ ${JDGENEST_MAIL_SECRET:-0} == 1 ]]; then
-    compose+=(-f environnement/config/mail-secret.yml)
+    compose+=(-f environnement/config/mail-secret-$secret_mode.yml)
     async+=(-f environnement/config/mail-secret-async.yml)
 fi
 if [[ $action == rollback && $option != --confirm-compatible ]]; then

@@ -3,17 +3,14 @@ services:
     build:
       context: .
       dockerfile: environnement/Dockerfile
-      target: web
+      target: site
       args:
-        INSTALL_DEV: "${INSTALL_DEV:-false}"
+        INSTALL_DEV: "true"
 
-    secrets: !override [db_password, redis_password]
 
-    tmpfs:
-      - /run/key:uid=33,gid=33,mode=0700
 
     environment:
-      WINDOWS_KEY: "${WINDOWS_KEY:-0}"
+
       APP_ENV: "local"
       APP_DEBUG: "true"
       FIREWALL_ENABLED: "false"
@@ -21,7 +18,6 @@ services:
       MAIL_MAILER: ${MAIL_MAILER:-${SITE_MAILER:-array}}
 
     volumes:
-      - ./environnement/scripts/receive-key.php:/usr/local/bin/receive-key.php:ro
       - ./code/app:/srv/site/app:ro
       - ./code/config:/srv/site/config:ro
       - ./code/routes:/srv/site/routes:ro

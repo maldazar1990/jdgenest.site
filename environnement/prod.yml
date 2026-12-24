@@ -16,7 +16,6 @@ services:
       APP_DEBUG: "false"
       APP_URL: "https://jdgenest.site"
 
-      WINDOWS_KEY: "0"
       FIREWALL_ENABLED: "true"
 
       LOG_CHANNEL: "stderr"
@@ -26,10 +25,6 @@ services:
       SESSION_HTTP_ONLY: "true"
       SESSION_SAME_SITE: "lax"
 
-    secrets: !override
-      - app_key
-      - db_password
-      - redis_password
 
   web:
     image: jdgenest-web:${RELEASE:-prod}

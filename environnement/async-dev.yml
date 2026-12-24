@@ -6,15 +6,10 @@ x-background-dev: &background-dev
   mem_limit: 0
   cpus: 0.0
 
-  secrets: !override
-    - db_password
-    - redis_password
 
-  tmpfs:
-    - /run/key:uid=33,gid=33,mode=0700
 
   environment:
-    WINDOWS_KEY: "${WINDOWS_KEY:-1}"
+
     APP_ENV: "local"
     APP_DEBUG: "${APP_DEBUG:-true}"
     FIREWALL_ENABLED: "false"
@@ -22,7 +17,6 @@ x-background-dev: &background-dev
     MAIL_MAILER: ${MAIL_MAILER:-${SITE_MAILER:-array}}
 
   volumes:
-    - ./environnement/scripts/receive-key.php:/usr/local/bin/receive-key.php:ro
     - ./code/app:/srv/site/app:ro
     - ./code/config:/srv/site/config:ro
     - ./code/routes:/srv/site/routes:ro

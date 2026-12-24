@@ -80,6 +80,8 @@ compose=(docker compose --project-directory "$project_root")
 if $windows_dev; then compose+=(--env-file environnement/config/dev.defaults); fi
 compose+=(--env-file "$settings" -p "$project" -f docker-compose.yml)
 if $windows_dev; then compose+=(-f environnement/dev.yml); fi
+source "$root/environnement/scripts/secret-mode.sh"
+compose+=(-f "$project_root/environnement/secrets-$secret_mode.yml")
 echo "Projet isolé créé : $project"
 if [[ $scope != files ]]; then
 "${compose[@]}" up -d --wait db

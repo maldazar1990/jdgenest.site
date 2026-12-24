@@ -42,7 +42,7 @@ else
     if [[ ! -f $settings ]]; then
         (( ! readonly_mode )) || { echo '.env absent. Lancer jdgenest init.' >&2; exit 1; }
         (set -C; cat "$root/.env.example" > "$settings")
-        if (( ! windows )); then
+        if (( ! windows )) && ! grep -Eq '^SECRET_MODE=env$' "$settings"; then
             printf '\nSECRET_DIR=${HOME}/.jdgenest-secrets\n' >> "$settings"
         fi
         echo '.env créé. Adapter SITE_URL et SECRET_DIR avant installation.'
@@ -86,12 +86,32 @@ compose=(docker compose --project-directory "$root")
 if (( windows )); then compose+=(--env-file "$root/environnement/config/dev.defaults" -p jdgenest-dev); fi
 compose+=(--env-file "$settings" -f "$root/docker-compose.yml")
 compose+=(-f "$root/environnement/$profile.yml")
-if [[ ${JDGENEST_MAIL_SECRET:-0} == 1 ]]; then compose+=(-f "$root/environnement/config/mail-secret.yml"); fi
+source "$scripts/secret-mode.sh"
+if [[ ${JDGENEST_MAIL_SECRET:-0} == 1 ]]; then compose+=(-f "$root/environnement/config/mail-secret-$secret_mode.yml"); fi
+compose+=(-f "$root/environnement/secrets-$secret_mode.yml")
 # Keep Compose values out of diagnostics, including malformed dotenv lines.
 if ! resolved=$("${compose[@]}" config 2>/dev/null); then
     echo 'Configuration invalide. Vérifier SECRET_DIR, RELEASE et la syntaxe du fichier. Voir jdgenest init --help.' >&2
     exit 1
 fi
+if [[ $secret_mode == env ]]; then
+    case $mode in fresh|manual|from-dir|secrets) echo 'Mode env : renseigner les secrets existants dans .env.' >&2; exit 1 ;; esac
+    # Validate effective Compose interpolation without printing values.
+    effective=$("${compose[@]}" config --environment 2>/dev/null) || exit 1
+    required=(SECRET_APP_KEY SECRET_DB_PASSWORD SECRET_DB_ROOT SECRET_REDIS_PASSWORD)
+    if [[ ${JDGENEST_MAIL_SECRET:-0} == 1 ]]; then required+=(SECRET_MAIL_PASSWORD); fi
+    for key in "${required[@]}"; do
+        value=$(printf '%s\n' "$effective" | sed -n "s/^$key=//p")
+        [[ -n $value ]] || { echo "Secret manquant : $key" >&2; exit 1; }
+        case $key in
+          SECRET_APP_KEY) [[ $value =~ ^base64:[A-Za-z0-9+/]{43}=$ ]] || { echo 'SECRET_APP_KEY invalide.' >&2; exit 1; } ;;
+          SECRET_REDIS_PASSWORD) [[ $value =~ ^[a-fA-F0-9]+$ ]] || { echo 'SECRET_REDIS_PASSWORD doit être hexadécimal.' >&2; exit 1; } ;;
+        esac
+    done
+    echo 'Secrets .env vérifiés.'
+    exit 0
+fi
+windows=0
 project=$(sed -n 's/^name: //p' <<< "$resolved")
 secret_file=$(awk '/^secrets:/{s=1} s && /^  db_password:/{d=1} d && /^    file: /{sub(/^    file: /,""); print; exit}' <<< "$resolved")
 [[ $secret_file == */db_password || $secret_file == *\\db_password ]] || { echo 'Chemin db_password non résolu.' >&2; exit 1; }

@@ -30,6 +30,8 @@ compose=(docker compose --project-directory "$project_root")
 if $windows_dev; then compose+=(--env-file environnement/config/dev.defaults); fi
 compose+=(--env-file "$settings" -f docker-compose.yml)
 if $windows_dev; then compose+=(-p jdgenest-dev -f environnement/dev.yml); fi
+source "$root/environnement/scripts/secret-mode.sh"
+compose+=(-f "$project_root/environnement/secrets-$secret_mode.yml")
 
 # The database credentials remain in the container. A failed dump aborts the backup.
 archives=()

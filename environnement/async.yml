@@ -42,7 +42,6 @@ x-runtime: &runtime
   APP_DEBUG: "false"
   APP_URL: ${SITE_URL:?SITE_URL requis}
 
-  WINDOWS_KEY: "0"
 
   MAIL_MAILER: ${MAIL_MAILER:-${SITE_MAILER:-array}}
   LOG_CHANNEL: operations

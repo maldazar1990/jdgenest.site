@@ -78,7 +78,9 @@ try {
             '-f','docker-compose.yml','-f',"environnement/$profile.yml",'-f','environnement/async.yml')
         if ($profile -eq 'dev') { $compose += @('-f','environnement/async-dev.yml') }
     }
-    if ($env:JDGENEST_MAIL_SECRET -eq '1') { $compose += @('-f','environnement/config/mail-secret.yml','-f','environnement/config/mail-secret-async.yml') }
+    $secretMode = & "$PSScriptRoot/secret-mode.ps1" $(if ($resolvedConfig) { $resolvedConfig } else { '.env' })
+    $compose += @('-f',"environnement/secrets-$secretMode.yml")
+    if ($env:JDGENEST_MAIL_SECRET -eq '1') { $compose += @('-f',"environnement/config/mail-secret-$secretMode.yml",'-f','environnement/config/mail-secret-async.yml') }
     switch ($Action) {
         'config' { docker @compose --profile worker --profile scheduler config --quiet }
         { $_ -in 'doctor','apply' } {
@@ -125,7 +127,9 @@ try {
                 # init may have just created .env; use the same settings for build and start.
                 $compose = @('compose','--project-directory','.','--env-file','environnement/config/dev.defaults','--env-file','.env',
                     '-p','jdgenest-dev','-f','docker-compose.yml','-f','environnement/dev.yml','-f','environnement/async.yml','-f','environnement/async-dev.yml')
-                if ($env:JDGENEST_MAIL_SECRET -eq '1') { $compose += @('-f','environnement/config/mail-secret.yml','-f','environnement/config/mail-secret-async.yml') }
+                $secretMode = & "$PSScriptRoot/secret-mode.ps1" $(if ($resolvedConfig) { $resolvedConfig } else { '.env' })
+    $compose += @('-f',"environnement/secrets-$secretMode.yml")
+    if ($env:JDGENEST_MAIL_SECRET -eq '1') { $compose += @('-f',"environnement/config/mail-secret-$secretMode.yml",'-f','environnement/config/mail-secret-async.yml') }
             }
             docker @compose --profile worker --profile scheduler config --quiet
             if ($LASTEXITCODE) { throw 'Configuration Compose invalide.' }

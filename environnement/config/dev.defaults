@@ -3,5 +3,5 @@ RELEASE=dev
 SITE_ENV=local
 SITE_URL=http://127.0.0.1:8000
 SECURE_COOKIE=false
-SECRET_DIR=${LOCALAPPDATA:?Windows requis}/JDGenestLocal/docker-dev
+SECRET_DIR=${LOCALAPPDATA:-.}/JDGenestLocal/docker-dev
 HTTP_PORT=8000
