@@ -1,6 +1,11 @@
 services:
   site:
-    image: jdgenest-site:prod
+    image: jdgenest-site:${RELEASE:-prod}
+
+    build:
+      args:
+        INSTALL_DEV: "false"
+
     restart: unless-stopped
 
     environment:
@@ -24,7 +29,12 @@ services:
       - redis_password
 
   web:
-    image: jdgenest-web:prod
+    image: jdgenest-web:${RELEASE:-prod}
+
+    build:
+      args:
+        INSTALL_DEV: "false"
+
     restart: unless-stopped
 
     ports: !override

@@ -1,5 +1,9 @@
 services:
   site:
+    build:
+      args:
+        INSTALL_DEV: "true"
+
     secrets: !override [db_password, redis_password]
 
     tmpfs:
@@ -22,6 +26,10 @@ services:
       - ./environnement/config/dev.ini:/usr/local/etc/php/conf.d/zzz-dev.ini:ro
 
   web:
+    build:
+      args:
+        INSTALL_DEV: "true"
+
     ports: !override
       - "127.0.0.1:8000:8080"
 

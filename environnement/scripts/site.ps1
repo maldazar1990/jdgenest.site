@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Position=0)]
     [ValidateSet('help','config','doctor','apply','build','install','start','update','rollback','stop','restart','status','logs','worker','scheduler','stop-worker','stop-scheduler')]
     [string]$Action = 'help',
@@ -83,8 +83,8 @@ try {
             }
         }
         'build' {
-            if ($isLocal) { & "$PSScriptRoot\construire.ps1" -Tag dev }
-            else { docker @compose build site web }
+            docker @compose build site web
+            if ($LASTEXITCODE) { throw 'Construction des images impossible.' }
         }
         'install' {
             if ($isLocal) { & "$PSScriptRoot\init.ps1" }
@@ -98,13 +98,12 @@ try {
             }
             docker @compose --profile worker --profile scheduler config --quiet
             if ($LASTEXITCODE) { throw 'Configuration Compose invalide.' }
-            if ($isLocal) { & "$PSScriptRoot\construire.ps1" -Tag dev }
-            else { docker @compose build site web }
+            docker @compose build site web
             if ($LASTEXITCODE) { throw 'Construction des images impossible.' }
             if ($isLocal) { & "$PSScriptRoot\demarrer.ps1" }
             else { docker @compose up -d --wait --no-build site web }
             if ($LASTEXITCODE) { throw 'Démarrage des services impossible.' }
-            Write-Output 'Installation des services terminée. Aucune migration de base de données n’a été exécutée.'
+            Write-Output 'Installation des services terminée. Aucune migration de base de données n''a été exécutée.'
         }
         'start' {
             if ($isLocal) { & "$PSScriptRoot\init.ps1" }
@@ -151,14 +150,29 @@ try {
                 throw 'Local update requires RELEASE=dev.'
             }
             if ($Action -eq 'update') {
-                $build = @{ Tag = 'dev-candidate' }
+                $candidateCompose = $compose + @('-f','environnement/candidate.yml')
                 switch ($Mode) {
-                    'full' { $build.Pull = $true; $build.NoCache = $true }
-                    'assets' { $build.NoCacheFilter = 'assets' }
-                    'composer' { $build.NoCacheFilter = 'deps' }
+                    'full' {
+                        docker @candidateCompose build --pull --no-cache site web
+                        if ($LASTEXITCODE) { throw 'Reconstruction complète impossible.' }
+                    }
+                    { $_ -in 'assets','composer' } {
+                        $stage = if ($Mode -eq 'assets') { 'assets' } else { 'deps' }
+                        foreach ($service in 'site','web') {
+                            $buildArgs = @('buildx','build','--load','--build-arg','INSTALL_DEV=true',
+                                '--target',$service,'-f','environnement/Dockerfile','-t',"jdgenest-${service}:dev-candidate")
+                            # Refresh shared stages once; web reuses the refreshed cache.
+                            if ($service -eq 'site') { $buildArgs += @('--no-cache-filter',$stage) }
+                            $buildArgs += '.'
+                            docker @buildArgs
+                            if ($LASTEXITCODE) { throw "Construction impossible : $service" }
+                        }
+                    }
+                    default {
+                        docker @candidateCompose build site web
+                        if ($LASTEXITCODE) { throw 'Construction des images candidates impossible.' }
+                    }
                 }
-                & "$PSScriptRoot\construire.ps1" @build
-                if ($LASTEXITCODE) { throw 'Construction impossible.' }
                 $source = 'dev-candidate'
             } else {
                 $source = 'dev-previous'
