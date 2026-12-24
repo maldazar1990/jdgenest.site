@@ -51,6 +51,8 @@ services:
       context: .
       dockerfile: environnement/Dockerfile
       target: site
+      args:
+        INSTALL_DEV: "${INSTALL_DEV:-false}"
     restart: unless-stopped
     depends_on:
       db: {condition: service_healthy}
@@ -58,7 +60,7 @@ services:
     networks: [backend, frontend]
 
     environment:
-
+      WINDOWS_KEY: "${WINDOWS_KEY:-0}"
       APP_NAME: ${APP_NAME:-JDGenest}
       APP_HOST: ${APP_HOST:-}
       APP_DOMAIN: ${APP_DOMAIN:-null}
@@ -96,7 +98,7 @@ services:
       FIREWALL_EMAIL_FROM: ${FIREWALL_EMAIL_FROM:-jdgenest19@gmail.com}
       FIREWALL_EMAIL_TO: ${FIREWALL_EMAIL_TO:-jdgenest@icloud.com}
       FIREWALL_WHITELIST: ${FIREWALL_WHITELIST:-127.0.0.1}
-      APP_ENV: ${SITE_ENV:-production}
+      APP_ENV: "${SITE_ENV:-${APP_ENV:-production}}"      
       APP_DEBUG: "${APP_DEBUG:-false}"
       APP_URL: ${SITE_URL:-http://127.0.0.1:8000}
       SESSION_SECURE_COOKIE: "${SECURE_COOKIE:-true}"

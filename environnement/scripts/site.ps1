@@ -10,6 +10,8 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $resolvedConfig = if ([string]::IsNullOrWhiteSpace($Config)) { $null } else { (Resolve-Path -LiteralPath $Config -ErrorAction Stop).Path }
+$savedEnv = @{}
+foreach ($key in 'SITE_ENV','APP_ENV','JDGENEST_ENV') { $savedEnv[$key] = [Environment]::GetEnvironmentVariable($key, 'Process') }
 Push-Location $root
 try {
     if ($Action -eq 'help') {
@@ -17,6 +19,34 @@ try {
         exit 0
     }
     $isLocal = [string]::IsNullOrWhiteSpace($Config)
+    # SITE_ENV and APP_ENV are aliases; reject conflicting profiles.
+    $envFile = if ($resolvedConfig) { $resolvedConfig } else { Join-Path $root '.env' }
+    $values = @{}
+    if (Test-Path -LiteralPath $envFile -PathType Leaf) {
+        foreach ($line in Get-Content -LiteralPath $envFile -Encoding UTF8) {
+            if ($line -match '^\s*(SITE_ENV|APP_ENV)\s*=\s*([^#]*)') {
+                $values[$Matches[1]] = $Matches[2].Trim().Trim([char]34,[char]39).ToLowerInvariant()
+            }
+        }
+    }
+    $profiles = @()
+    foreach ($key in 'SITE_ENV','APP_ENV') {
+        if (-not $values[$key]) { continue }
+        switch ($values[$key]) {
+            { $_ -in 'local','dev','development' } { $profiles += 'dev' }
+            { $_ -in 'prod','production' } { $profiles += 'prod' }
+            default { throw "Invalid environment: $key" }
+        }
+    }
+    if ($profiles -contains 'dev' -and $profiles -contains 'prod') { throw 'SITE_ENV and APP_ENV conflict.' }
+    if ($profiles.Count -eq 0 -and (Test-Path -LiteralPath $envFile)) { throw 'SITE_ENV or APP_ENV required.' }
+    $profile = if ($profiles -contains 'prod') { 'prod' } else { 'dev' }
+    $env:SITE_ENV = if ($profile -eq 'prod') { 'production' } else { 'local' }
+    $env:APP_ENV = $env:SITE_ENV
+    $env:JDGENEST_ENV = $profile
+    if ($profile -eq 'prod' -and -not $resolvedConfig) {
+        throw 'Windows local launcher supports DEV only. Use the server Bash launcher for PROD.'
+    }
     if ($Action -eq 'install' -and -not $isLocal) {
         $bash = Join-Path $env:ProgramFiles 'Git/bin/bash.exe'
         & $bash (Join-Path $root 'jdgenest.sh').Replace('\','/') install $resolvedConfig.Replace('\','/')
@@ -45,7 +75,8 @@ try {
     } else {
         $settings = $resolvedConfig
         $compose = @('compose','--project-directory','.','--env-file',$settings,
-            '-f','docker-compose.yml','-f','environnement/async.yml')
+            '-f','docker-compose.yml','-f',"environnement/$profile.yml",'-f','environnement/async.yml')
+        if ($profile -eq 'dev') { $compose += @('-f','environnement/async-dev.yml') }
     }
     if ($env:JDGENEST_MAIL_SECRET -eq '1') { $compose += @('-f','environnement/config/mail-secret.yml','-f','environnement/config/mail-secret-async.yml') }
     switch ($Action) {
@@ -235,5 +266,6 @@ try {
     }
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } finally {
+    foreach ($key in $savedEnv.Keys) { [Environment]::SetEnvironmentVariable($key, $savedEnv[$key], 'Process') }
     Pop-Location
 }

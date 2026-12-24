@@ -1,8 +1,11 @@
 services:
   site:
     build:
+      context: .
+      dockerfile: environnement/Dockerfile
+      target: web
       args:
-        INSTALL_DEV: "true"
+        INSTALL_DEV: "${INSTALL_DEV:-false}"
 
     secrets: !override [db_password, redis_password]
 
@@ -10,7 +13,7 @@ services:
       - /run/key:uid=33,gid=33,mode=0700
 
     environment:
-      WINDOWS_KEY: "1"
+      WINDOWS_KEY: "${WINDOWS_KEY:-0}"
       APP_ENV: "local"
       APP_DEBUG: "true"
       FIREWALL_ENABLED: "false"

@@ -1,17 +1,36 @@
-# Optional overlay for Linux. Use each profile only after retiring its previous runner.
+# Background services.
+# Retire previous runners before enabling these profiles.
+
 x-background: &background
   image: jdgenest-site:${RELEASE:?RELEASE requis}
   restart: unless-stopped
   init: true
+
+  security_opt:
+    - no-new-privileges:true
+
+  cap_drop:
+    - ALL
+
+  pids_limit: 64
+
   depends_on:
     db: {condition: service_healthy}
     redis: {condition: service_healthy}
+
   networks: [backend, frontend]
+
   env_file: ./environnement/config/laravel.defaults
-  secrets: [app_key, db_password, redis_password]
+
+  secrets:
+    - app_key
+    - db_password
+    - redis_password
+
   volumes:
     - storage:/srv/site/storage
     - images:/srv/site/public/images
+
   logging:
     driver: local
     options:
@@ -19,11 +38,18 @@ x-background: &background
       max-file: "5"
 
 x-runtime: &runtime
-  APP_ENV: ${SITE_ENV:-production}
+  APP_ENV: "${SITE_ENV:-${APP_ENV:-production}}"
+  APP_DEBUG: "false"
   APP_URL: ${SITE_URL:?SITE_URL requis}
+
+  WINDOWS_KEY: "0"
+
   MAIL_MAILER: ${MAIL_MAILER:-${SITE_MAILER:-array}}
   LOG_CHANNEL: operations
+
   CACHE_DRIVER: ${CACHE_DRIVER:-redis}
+  CACHE_STORE: ${CACHE_STORE:-${CACHE_DRIVER:-redis}}
+
   QUEUE_CONNECTION: ${QUEUE_CONNECTION:-database}
   DB_QUEUE: ${DB_QUEUE:-default}
   DB_QUEUE_RETRY_AFTER: ${DB_QUEUE_RETRY_AFTER:-120}
@@ -31,8 +57,14 @@ x-runtime: &runtime
 services:
   worker:
     <<: *background
+
     profiles: [worker]
+
+    mem_limit: ${WORKER_CONTAINER_MEMORY:-384m}
+    cpus: ${WORKER_CPUS:-1.0}
+
     stop_grace_period: ${WORKER_GRACE:-110s}
+
     environment:
       <<: *runtime
       LOG_LEVEL: ${WORKER_LOG_LEVEL:-info}
@@ -43,12 +75,26 @@ services:
       WORKER_MAX_JOBS: ${WORKER_MAX_JOBS:-500}
       WORKER_MAX_TIME: ${WORKER_MAX_TIME:-3600}
       WORKER_QUEUES: ${WORKER_QUEUES:-default}
+
     command: ["sh", "/usr/local/bin/queue-worker"]
+
   scheduler:
     <<: *background
+
     profiles: [scheduler]
+
+    mem_limit: ${SCHEDULER_CONTAINER_MEMORY:-256m}
+    cpus: ${SCHEDULER_CPUS:-0.5}
+
+    stop_grace_period: 5m
+
     environment:
       <<: *runtime
-      LOG_LEVEL: info
-    stop_grace_period: 5m
-    command: ["php", "artisan", "schedule:work", "--quiet", "--no-interaction"]
+      LOG_LEVEL: ${SCHEDULER_LOG_LEVEL:-info}
+
+    command:
+      - php
+      - artisan
+      - schedule:work
+      - --quiet
+      - --no-interaction

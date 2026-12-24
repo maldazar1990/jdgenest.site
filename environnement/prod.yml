@@ -8,6 +8,9 @@ services:
 
     restart: unless-stopped
 
+    security_opt:
+      - no-new-privileges:true
+
     environment:
       APP_ENV: "production"
       APP_DEBUG: "false"
@@ -37,11 +40,27 @@ services:
 
     restart: unless-stopped
 
+    security_opt:
+      - no-new-privileges:true
+
+    read_only: true
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,mode=1777
+      - /var/cache/nginx:rw,noexec,nosuid,nodev,uid=101,gid=101,mode=0700
+      - /var/run:rw,noexec,nosuid,nodev,uid=101,gid=101,mode=0700
+
     ports: !override
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${HTTP_PORT:-8080}:8080"
 
   db:
     restart: unless-stopped
 
+    security_opt:
+      - no-new-privileges:true
+
   redis:
     restart: unless-stopped
+
+    security_opt:
+      - no-new-privileges:true
