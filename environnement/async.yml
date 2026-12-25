@@ -3,7 +3,7 @@
 
 x-background: &background
   image: jdgenest-site:${RELEASE:?RELEASE requis}
-  restart: unless-stopped
+  restart: ${JDGENEST_RESTART_POLICY:-unless-stopped}
   init: true
 
   security_opt:
@@ -28,8 +28,16 @@ x-background: &background
     - redis_password
 
   volumes:
-    - storage:/srv/site/storage
-    - images:/srv/site/public/images
+    - type: ${STORAGE_MOUNT_TYPE:-volume}
+      source: ${STORAGE_MOUNT_SOURCE:-storage}
+      target: /srv/site/storage
+      bind:
+        create_host_path: false
+    - type: ${IMAGES_MOUNT_TYPE:-volume}
+      source: ${IMAGES_MOUNT_SOURCE:-images}
+      target: /srv/site/public/images
+      bind:
+        create_host_path: false
 
   logging:
     driver: local

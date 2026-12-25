@@ -8,7 +8,7 @@ services:
   db:
     logging: *default-logging
     image: mariadb:11.8@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
-    restart: unless-stopped
+    restart: ${JDGENEST_RESTART_POLICY:-unless-stopped}
     env_file: ./environnement/config/mariadb.defaults
     environment:
       MARIADB_DATABASE: ${DB_DATABASE:-jdgenest}
@@ -22,7 +22,12 @@ services:
       - --innodb-flush-log-at-trx-commit=1
       - --max-connections=50
       - --skip-name-resolve
-    volumes: [database:/var/lib/mysql]
+    volumes:
+      - type: ${DATABASE_MOUNT_TYPE:-volume}
+        source: ${DATABASE_MOUNT_SOURCE:-database}
+        target: /var/lib/mysql
+        bind:
+          create_host_path: false
     networks: [backend]
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
@@ -33,7 +38,7 @@ services:
   redis:
     logging: *default-logging
     image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
-    restart: unless-stopped
+    restart: ${JDGENEST_RESTART_POLICY:-unless-stopped}
     secrets: [redis_password]
     networks: [backend]
     tmpfs: [/run/cache]
@@ -53,7 +58,7 @@ services:
       target: site
       args:
         INSTALL_DEV: "${INSTALL_DEV:-false}"
-    restart: unless-stopped
+    restart: ${JDGENEST_RESTART_POLICY:-unless-stopped}
     depends_on:
       db: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -114,8 +119,16 @@ services:
       OPCACHE_MEMORY: ${OPCACHE_MEMORY:-128}
     secrets: [app_key, db_password, redis_password]
     volumes:
-      - storage:/srv/site/storage
-      - images:/srv/site/public/images
+      - type: ${STORAGE_MOUNT_TYPE:-volume}
+        source: ${STORAGE_MOUNT_SOURCE:-storage}
+        target: /srv/site/storage
+        bind:
+          create_host_path: false
+      - type: ${IMAGES_MOUNT_TYPE:-volume}
+        source: ${IMAGES_MOUNT_SOURCE:-images}
+        target: /srv/site/public/images
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD", "sh", "/usr/local/bin/site-start", "php", "/srv/site/health.php"]
       interval: 30s
@@ -129,7 +142,7 @@ services:
       context: .
       dockerfile: environnement/Dockerfile
       target: web
-    restart: unless-stopped
+    restart: ${JDGENEST_RESTART_POLICY:-unless-stopped}
     networks: [frontend]
     depends_on:
       site: {condition: service_healthy}
@@ -139,7 +152,13 @@ services:
       timeout: 4s
       retries: 5
     ports: ["127.0.0.1:${HTTP_PORT:-8000}:8080"]
-    volumes: [images:/srv/site/public/images:ro]
+    volumes:
+      - type: ${IMAGES_MOUNT_TYPE:-volume}
+        source: ${IMAGES_MOUNT_SOURCE:-images}
+        target: /srv/site/public/images
+        read_only: true
+        bind:
+          create_host_path: false
 networks:
   frontend: {}
   backend: {internal: true}

@@ -1,11 +1,25 @@
-FROM node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS assets
+# syntax=docker/dockerfile:1
 
-ARG TARGETARCH
-ARG TARGETVARIANT
+# Node.js common base
+FROM node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS node-base
 
 WORKDIR /src
 
 RUN npm install -g pnpm@12.30.1
+
+# Development Vite server
+FROM node-base AS node-dev
+
+ENV NODE_ENV=development
+EXPOSE 5173
+
+CMD ["pnpm", "dev", "--host", "0.0.0.0", "--strictPort"]
+
+# Production assets
+FROM node-base AS assets
+
+ARG TARGETARCH
+ARG TARGETVARIANT
 
 COPY code/package.json code/pnpm-lock.yaml code/pnpm-workspace.yaml ./
 
@@ -45,15 +59,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* /tmp/pear
 
 
+# Shared Composer toolchain (also usable as a development tool)
+FROM extensions AS composer-dev
+
+COPY --from=composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646 \
+    /usr/bin/composer /usr/local/bin/composer
+
 # Composer dependencies
-FROM extensions AS deps
+FROM composer-dev AS deps
 
 ARG TARGETARCH
 ARG TARGETVARIANT
 ARG INSTALL_DEV=false
-
-COPY --from=composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646 \
-    /usr/bin/composer /usr/local/bin/composer
 
 COPY code/composer.json code/composer.lock ./
 

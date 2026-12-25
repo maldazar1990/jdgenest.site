@@ -19,6 +19,8 @@ if command -v cygpath >/dev/null 2>&1; then
     export MSYS_NO_PATHCONV=1
 fi
 output="$2"
+source "$root/environnement/scripts/backup-mount.sh"
+check_backup_mount "$1" "$output"
 umask 077
 if ! mkdir -m 700 -- "$output"; then
     echo 'Le dossier de destination doit être nouveau.' >&2

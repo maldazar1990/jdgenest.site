@@ -4,6 +4,9 @@ RELEASE=replace-with-reviewed-tag
 SITE_ENV=production
 # Préparer ce répertoire privé hors dépôt avant update ou rollback.
 JDGENEST_BACKUP_DIR=/var/backups/jdgenest
+# Pour un disque de sauvegarde Linux dédié, renseigner les deux valeurs.
+# JDGENEST_BACKUP_MOUNT=/chemin/point-de-montage
+# JDGENEST_BACKUP_UUID=remplacer-par-uuid-du-systeme-de-fichiers
 # Activer après publication des deux images ARM64 du commit sur GHCR.
 # JDGENEST_GHCR=ghcr.io/proprietaire/depot
 APP_DEBUG=false

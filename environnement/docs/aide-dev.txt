@@ -1,0 +1,66 @@
+
+OUTILS DE DÉVELOPPEMENT — DEV UNIQUEMENT
+---------------------------------------
+
+  Ces commandes sont disponibles lorsque SITE_ENV=local
+  (ou APP_ENV=local). Elles sont désactivées en production.
+
+  Node.js, pnpm et Vite :
+
+    node start          Démarrer Vite avec rechargement à chaud
+    node stop           Arrêter Vite
+    node restart        Redémarrer Vite et attendre sa disponibilité
+    node debug          Démarrer Vite au premier plan en mode debug
+    node status         Afficher l'état du conteneur Node
+    node rebuild        Reconstruire l'image et recréer le conteneur
+    node version        Afficher les versions Node.js et pnpm
+    node install        Installer selon le fichier pnpm-lock.yaml
+    node update         Actualiser les dépendances frontend
+    node outdated       Lister les dépendances obsolètes
+    node build          Compiler les assets du frontend
+    node audit          Vérifier les vulnérabilités des dépendances
+    node shell          Ouvrir un terminal dans le conteneur Node
+    node logs           Suivre les journaux de Vite
+
+  Composer :
+
+    composer version    Afficher la version de Composer
+    composer install    Installer les dépendances selon composer.lock
+    composer update     Actualiser les dépendances PHP
+    composer outdated   Lister les dépendances PHP obsolètes
+    composer audit      Vérifier les vulnérabilités des dépendances
+    composer shell      Ouvrir un terminal Composer
+
+  Exemples :
+
+    jdgenest node start
+    jdgenest node debug
+    jdgenest node logs
+    jdgenest composer outdated
+    jdgenest composer shell
+
+  Le mode debug arrête le serveur Vite normal avant de
+  démarrer un conteneur temporaire avec les journaux détaillés.
+  Ctrl+C quitte cette session. Pour revenir au mode normal :
+
+    jdgenest node start
+
+  Les commandes node build, install, update, outdated, audit,
+  version et shell nécessitent le conteneur Node démarré.
+
+  Les commandes Composer utilisent un conteneur temporaire.
+  Après une modification des dépendances PHP, reconstruire
+  puis appliquer les images du site :
+
+    jdgenest build
+    jdgenest apply
+
+  Les mises à jour des dépendances peuvent modifier les
+  fichiers de verrouillage. Vérifier les changements et
+  effectuer les tests avant de les versionner.
+
+  Alias plats : node-start, node-stop, node-debug,
+  composer-install, composer-update, etc.
+
+  Le serveur Vite est accessible localement sur le port 5173.
+  L'application Laravel est accessible sur le port 8000.

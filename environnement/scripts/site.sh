@@ -1,9 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+# L'aide reste disponible sans .env, mais les outils DEV restent masqués.
 if [[ ${1:-} == help || ${1:-} == --help || ${1:-} == -h ]]; then
-    cat "$root/environnement/docs/aide.txt"
-    exit 0
+    set -- help "${2:-$root/.env}"
+    if [[ ! -f "$2" ]]; then
+        cat "$root/environnement/docs/aide.txt"
+        exit 0
+    fi
+fi
+# Accepter les commandes imbriquées et leurs alias plats.
+if [[ ${1:-} == node || ${1:-} == composer ]]; then
+    if (( $# < 2 || $# > 3 )); then echo 'Usage : jdgenest node|composer ACTION [CONFIG]' >&2; exit 64; fi
+    tool=$1
+    sub=$2
+    shift 2
+    set -- "$tool-$sub" "$@"
 fi
 option=
 if [[ ${1:-} == update || ${1:-} == rollback ]]; then
@@ -51,6 +63,19 @@ if [[ -n $site_mode && -n $app_mode && $site_mode != "$app_mode" ]]; then
     echo 'SITE_ENV et APP_ENV contradictoires.' >&2; exit 64
 fi
 mode=${site_mode:-$app_mode}
+if [[ $action == help ]]; then
+    cat "$root/environnement/docs/aide.txt"
+    if [[ $mode == dev ]]; then
+        if [[ -f "$root/environnement/docs/aide-dev.txt" ]]; then
+            cat "$root/environnement/docs/aide-dev.txt"
+        else
+            printf '%s\n' 'DEV : node {start|stop|restart|debug|status|rebuild|version|install|update|outdated|build|audit|shell|logs}' \
+                'DEV : composer {version|install|update|outdated|audit|shell}' \
+                'Alias : node-install, composer-install, etc.'
+        fi
+    fi
+    exit 0
+fi
 if [[ -z $mode ]]; then echo 'SITE_ENV ou APP_ENV requis.' >&2; exit 64; fi
 override="$root/environnement/$mode.yml"
 if [[ ! -f "$override" ]]; then echo "Configuration Docker introuvable : $override" >&2; exit 64; fi
@@ -83,6 +108,33 @@ if [[ $action == rollback && $option != --confirm-compatible ]]; then
     exit 64
 fi
 printf 'Environnement : %s\n' "$mode" >&2
+site_services=(site web)
+site_build_services=(site web)
+if [[ $mode == dev ]]; then
+    site_services+=(node)
+    site_build_services+=(node composer)
+fi
+case "$action" in
+    node-*|composer-*)
+        if [[ $mode != dev ]]; then echo 'Commande réservée au développement.' >&2; exit 64; fi
+        ;;
+esac
+case "$action" in
+    doctor|apply|install|start|restart|rollback|worker|scheduler|node-start|node-restart|node-debug|node-rebuild)
+        source "$root/environnement/scripts/data-mount.sh"
+        check_data_mount "$settings"
+        ;;
+    update)
+        if [[ $option != --check ]]; then
+            source "$root/environnement/scripts/data-mount.sh"
+            check_data_mount "$settings"
+        fi
+        ;;
+esac
+composer_tool() {
+    "${compose[@]}" run --rm --no-deps -T composer "$@"
+}
+
 case "$action" in
     config)
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
@@ -93,13 +145,19 @@ case "$action" in
         "${compose[@]}" ps
         "${compose[@]}" exec -T site sh /usr/local/bin/site-start php /srv/site/health.php
         "${compose[@]}" exec -T web wget -qO /dev/null http://127.0.0.1:8080/fpm-ping
-        echo 'Laravel, PHP-FPM, MariaDB, Redis et Nginx répondent.'
+        if [[ $mode == dev ]]; then
+            "${compose[@]}" exec -T node node --version
+            "${compose[@]}" exec -T node pnpm --version
+            "${compose[@]}" exec -T node node -e "fetch('http://127.0.0.1:5173/@vite/client').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+            composer_tool --version
+        fi
+        echo 'Laravel, PHP-FPM, MariaDB, Redis et Nginx répondent.' 
         ;;
     apply)
         bash "$root/environnement/scripts/init.sh" --non-interactive "$settings"
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
         running="$("${compose[@]}" "${async[@]}" --profile worker --profile scheduler ps --status running --services)"
-        "${compose[@]}" up -d --wait --no-build site web
+        "${compose[@]}" up -d --wait --no-build "${site_services[@]}"
         for service in worker scheduler; do
             if grep -qx "$service" <<< "$running"; then
                 "${compose[@]}" "${async[@]}" --profile "$service" up -d --no-build "$service"
@@ -107,7 +165,7 @@ case "$action" in
         done
         ;;
     build)
-        "${compose[@]}" build site web
+        "${compose[@]}" build "${site_build_services[@]}"
         ;;
     install)
         bash "$root/environnement/scripts/init.sh" --non-interactive "$settings"
@@ -116,25 +174,30 @@ case "$action" in
         release_config
         if [[ -n $registry ]]; then
             release_main
+            if [[ $mode == dev ]]; then "${compose[@]}" build node composer; fi
         else
-            "${compose[@]}" build site web
+            "${compose[@]}" build "${site_build_services[@]}"
         fi
-        "${compose[@]}" up -d --wait --no-build site web
+        "${compose[@]}" up -d --wait --no-build "${site_services[@]}"
         printf '%s\n' 'Installation des services terminée.' 'Aucune migration de base de données n’a été exécutée.'
         ;;
     start)
         bash "$root/environnement/scripts/init.sh" --non-interactive "$settings"
-        "${compose[@]}" up -d --wait --no-build site web
+        "${compose[@]}" up -d --wait --no-build "${site_services[@]}"
         ;;
     update|rollback)
         source "$root/environnement/scripts/release.sh"
         release_main
+        if [[ $mode == dev && $action == update && $option != --check ]]; then
+            "${compose[@]}" build node composer
+            "${compose[@]}" up -d --wait --no-build node
+        fi
         ;;
     stop)
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler stop
         ;;
     restart)
-        "${compose[@]}" restart site web
+        "${compose[@]}" restart "${site_services[@]}"
         ;;
     status)
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler ps
@@ -154,5 +217,40 @@ case "$action" in
     stop-scheduler)
         "${compose[@]}" "${async[@]}" --profile scheduler stop scheduler
         ;;
+    node-start)
+        "${compose[@]}" up -d --wait --no-build node
+        ;;
+    node-stop)
+        "${compose[@]}" stop node
+        ;;
+    node-restart)
+        "${compose[@]}" stop node
+        "${compose[@]}" up -d --wait --no-build node
+        ;;
+    node-debug)
+        "${compose[@]}" stop node
+        printf '%s\n' 'Vite en mode debug (Ctrl+C pour quitter, puis node start pour revenir au mode normal).' >&2
+        "${compose[@]}" run --rm --service-ports --no-deps node sh -ec 'rm -f public/hot; pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store; exec pnpm dev --host 0.0.0.0 --strictPort --debug'
+        ;;
+    node-status)
+        "${compose[@]}" ps -a node
+        ;;
+    node-rebuild)
+        "${compose[@]}" up -d --build --force-recreate --wait node
+        ;;
+    node-version) "${compose[@]}" exec -T node node --version; "${compose[@]}" exec -T node pnpm --version ;;
+    node-install) "${compose[@]}" exec -T node pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store ;;
+    node-update) "${compose[@]}" exec -T node pnpm update --ignore-scripts --store-dir=/pnpm/store ;;
+    node-outdated) "${compose[@]}" exec -T node pnpm outdated ;;
+    node-build) "${compose[@]}" exec -T node pnpm build ;;
+    node-audit) "${compose[@]}" exec -T node pnpm audit ;;
+    node-shell) "${compose[@]}" exec node sh ;;
+    node-logs) "${compose[@]}" logs --tail=100 -f node ;;
+    composer-version) composer_tool --version ;;
+    composer-install) composer_tool install --no-interaction --no-plugins --no-scripts --prefer-dist ;;
+    composer-update) composer_tool update --no-interaction --no-plugins --no-scripts --prefer-dist ;;
+    composer-outdated) composer_tool outdated --locked ;;
+    composer-audit) composer_tool audit --locked ;;
+    composer-shell) "${compose[@]}" run --rm --no-deps --entrypoint sh composer -i ;;
     *) echo "Commande inconnue : $action" >&2; exit 64 ;;
 esac

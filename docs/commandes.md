@@ -85,6 +85,71 @@ exécution. Les horaires automatiques sont dans `code/app/Console/Kernel.php`.
 
 ## Tests et sauvegardes
 
+### Emplacement des données du site
+
+Par défaut, les volumes nommés existants restent utilisés. Pour choisir des
+répertoires hôte existants, configurer dans `.env` les paires
+`DATABASE_MOUNT_TYPE=bind` / `DATABASE_MOUNT_SOURCE`,
+`STORAGE_MOUNT_TYPE=bind` / `STORAGE_MOUNT_SOURCE` et
+`IMAGES_MOUNT_TYPE=bind` / `IMAGES_MOUNT_SOURCE`. Chaque source doit être un
+chemin absolu vers un dossier déjà créé sur la machine du moteur Docker. Sous
+Windows, utiliser des chemins absolus Windows accessibles à Docker Desktop.
+Les trois paires peuvent être configurées indépendamment. Utiliser des dossiers
+distincts pour éviter de mélanger base et fichiers.
+
+Pour un disque Linux, définir aussi `JDGENEST_DATA_MOUNT` avec le point de
+montage exact et `JDGENEST_DATA_UUID` avec l'UUID du système de fichiers. Tous
+les chemins bind doivent être sur ce montage. Le lanceur Bash vérifie le disque
+avant les opérations de démarrage et refuse les valeurs non littérales. Définir
+`JDGENEST_RESTART_POLICY=no` pour empêcher les conteneurs recréés de redémarrer
+avant ce contrôle. Après redémarrage de l'hôte, lancer `jdgenest start` après
+montage du disque ; worker et scheduler doivent aussi être relancés si utilisés.
+Un redémarrage automatique sécurisé demande une unité système spécifique qui
+exécute ce lanceur après montage ; elle n'est pas installée par le projet.
+
+Les conteneurs déjà créés conservent leur ancienne politique tant qu'ils ne
+sont pas recréés. Les commandes Docker directes contournent la validation du
+lanceur. La présence d'un dossier Windows ne vérifie pas l'identité du disque.
+Un démontage ou une panne après démarrage n'est pas couvert par cette garde.
+Les données et journaux propres au moteur Docker ne sont pas déplacés par ces
+paramètres ; les autres applications Docker ne sont pas modifiées.
+
+Changer ces variables ne migre aucune donnée. Avant une bascule, arrêter les
+écritures, sauvegarder et vérifier une restauration isolée, puis préparer et
+copier les données vers les nouveaux dossiers avec une procédure adaptée à la
+base arrêtée. Vérifier droits, propriétaire et contenu avant activation. Garder
+les anciens volumes intacts ; pour revenir en arrière, arrêter le site et
+réactiver sa configuration précédente. Ne pas basculer sans validation des
+données copiées et de leur cohérence.
+
+### Disque de sauvegarde Linux
+
+Pour refuser une sauvegarde ou une restauration lorsque le disque attendu est
+absent, définir `JDGENEST_BACKUP_MOUNT` et `JDGENEST_BACKUP_UUID` ensemble dans
+le fichier de configuration. Le premier désigne le point de montage exact, le
+second l'UUID du système de fichiers (`findmnt -no UUID --mountpoint CHEMIN`).
+Le dossier parent de l'archive doit déjà exister sous ce point de montage.
+Le contrôle compare le montage effectif et son UUID avant toute création ; il
+exige Linux et `findmnt`. Sans ces paramètres, le comportement antérieur reste
+inchangé. Sous Windows, ne pas définir ces paramètres : ce contrôle n'y est
+pas disponible. Les variables d'environnement du processus sont prioritaires.
+
+Les volumes nommés `database`, `images` et `storage` sont stockés par le moteur
+Docker : déplacer le dépôt ne déplace pas les données. Avant toute migration,
+arrêter les écritures, conserver les secrets séparément, créer une sauvegarde et
+vérifier une restauration isolée. Préparer une nouvelle installation sur le
+disque cible, restaurer et valider les données avant la bascule ; garder la
+source intacte pour revenir à l'ancienne configuration et aux anciens volumes.
+La restauration fournie crée des volumes isolés : elle ne réalise pas à elle
+seule la bascule. Ne pas déplacer le répertoire global Docker sans tenir compte
+des autres applications, notamment Immich et Vaultwarden.
+
+Ce contrôle concerne uniquement les archives : il ne vérifie pas les volumes
+Docker au démarrage, ni les redémarrages automatiques du moteur. Un montage
+système absent peut encore rendre le démarrage dangereux ; une dépendance
+systemd adaptée et vérifiée sur l'hôte reste nécessaire avant utilisation d'un
+disque externe pour les données Docker.
+
 Les commandes de tests synthétiques figurent dans [tests](testing.md) et le
 [guide Docker](docker.md). Le script historique
 `code/tests/isolated.ps1` doit encore être vérifié depuis le déplacement du

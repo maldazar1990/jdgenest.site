@@ -46,3 +46,8 @@ code/node_modules/
 code/bootstrap/cache/*.php
 code/.env
 code/.env.*
+
+**/node_modules
+code/public/hot
+code/public/build
+code/bootstrap/ssr

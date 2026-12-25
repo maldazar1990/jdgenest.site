@@ -6,7 +6,7 @@ services:
       args:
         INSTALL_DEV: "false"
 
-    restart: unless-stopped
+    restart: ${JDGENEST_RESTART_POLICY:-unless-stopped}
 
     security_opt:
       - no-new-privileges:true
@@ -33,7 +33,7 @@ services:
       args:
         INSTALL_DEV: "false"
 
-    restart: unless-stopped
+    restart: ${JDGENEST_RESTART_POLICY:-unless-stopped}
 
     security_opt:
       - no-new-privileges:true
@@ -49,13 +49,13 @@ services:
       - "127.0.0.1:${HTTP_PORT:-8080}:8080"
 
   db:
-    restart: unless-stopped
+    restart: ${JDGENEST_RESTART_POLICY:-unless-stopped}
 
     security_opt:
       - no-new-privileges:true
 
   redis:
-    restart: unless-stopped
+    restart: ${JDGENEST_RESTART_POLICY:-unless-stopped}
 
     security_opt:
       - no-new-privileges:true

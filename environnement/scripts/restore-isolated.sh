@@ -11,6 +11,8 @@ if [[ $# -ne 2 || ! -f "$1" || ! -d "$2" ]]; then
     exit 64
 fi
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+source "$root/environnement/scripts/backup-mount.sh"
+check_backup_mount "$1" "$2"
 project_root="$root"
 settings="$(cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")"
 archive="$(cd -- "$2" && pwd)"
@@ -69,6 +71,10 @@ project="jdg-restore-$suffix"
 export DATABASE_VOLUME="${project}_database"
 export IMAGES_VOLUME="${project}_images"
 export STORAGE_VOLUME="${project}_storage"
+# Never bind a restoration to the active installation's host directories.
+export DATABASE_MOUNT_TYPE=volume DATABASE_MOUNT_SOURCE=database
+export IMAGES_MOUNT_TYPE=volume IMAGES_MOUNT_SOURCE=images
+export STORAGE_MOUNT_TYPE=volume STORAGE_MOUNT_SOURCE=storage
 for volume in database images storage; do
     if docker volume inspect "${project}_$volume" >/dev/null 2>&1; then
         echo 'Le volume cible existe déjà.' >&2

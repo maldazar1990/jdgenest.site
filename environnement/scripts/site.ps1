@@ -1,23 +1,33 @@
 ﻿param(
     [Parameter(Position=0)]
-    [ValidateSet('help','config','doctor','apply','build','install','start','update','rollback','stop','restart','status','logs','worker','scheduler','stop-worker','stop-scheduler')]
+    [ValidateSet('help','config','doctor','apply','build','install','start','update','rollback','stop','restart','status','logs','worker','scheduler','stop-worker','stop-scheduler','node','composer','node-start','node-stop','node-restart','node-debug','node-status','node-rebuild','node-version','node-install','node-update','node-outdated','node-build','node-audit','node-shell','node-logs','composer-version','composer-install','composer-update','composer-outdated','composer-audit','composer-shell')]
     [string]$Action = 'help',
     [Parameter(Position=1)]
     [string]$Config,
     [ValidateSet('default','check','full','assets','composer','confirm-compatible')]
-    [string]$Mode = 'default'
+    [string]$Mode = 'default',
+    [Parameter(Position=2)]
+    [string]$ToolConfig
 )
 $ErrorActionPreference = 'Stop'
+if ($Action -in 'node','composer') {
+    $allowed = if ($Action -eq 'node') { @('start','stop','restart','debug','status','rebuild','version','install','update','outdated','build','audit','shell','logs') } else { @('version','install','update','outdated','audit','shell') }
+    if ($Config -notin $allowed) { throw 'Sous-commande Node ou Composer invalide.' }
+    $Action = "$Action-$Config"
+    $Config = $ToolConfig
+} elseif ($ToolConfig) {
+    # Conserver l'ancien appel positionnel update/rollback CONFIG MODE.
+    if ($Action -in 'update','rollback' -and $Mode -eq 'default' -and $ToolConfig -in 'default','check','full','assets','composer','confirm-compatible') {
+        $Mode = $ToolConfig
+    } else { throw 'Argument supplémentaire invalide.' }
+}
+
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $resolvedConfig = if ([string]::IsNullOrWhiteSpace($Config)) { $null } else { (Resolve-Path -LiteralPath $Config -ErrorAction Stop).Path }
 $savedEnv = @{}
 foreach ($key in 'SITE_ENV','APP_ENV','JDGENEST_ENV') { $savedEnv[$key] = [Environment]::GetEnvironmentVariable($key, 'Process') }
 Push-Location $root
 try {
-    if ($Action -eq 'help') {
-        Get-Content -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'docs/aide.txt') -Encoding UTF8
-        exit 0
-    }
     $isLocal = [string]::IsNullOrWhiteSpace($Config)
     # SITE_ENV and APP_ENV are aliases; reject conflicting profiles.
     $envFile = if ($resolvedConfig) { $resolvedConfig } else { Join-Path $root '.env' }
@@ -39,11 +49,56 @@ try {
         }
     }
     if ($profiles -contains 'dev' -and $profiles -contains 'prod') { throw 'SITE_ENV and APP_ENV conflict.' }
-    if ($profiles.Count -eq 0 -and (Test-Path -LiteralPath $envFile)) { throw 'SITE_ENV or APP_ENV required.' }
+    if ($Action -ne 'help' -and $profiles.Count -eq 0 -and (Test-Path -LiteralPath $envFile)) { throw 'SITE_ENV or APP_ENV required.' }
     $profile = if ($profiles -contains 'prod') { 'prod' } else { 'dev' }
+    if ($Action -eq 'help') {
+        Get-Content -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'docs/aide.txt') -Encoding UTF8
+        if ($profiles -contains 'dev') {
+            $devHelp = Join-Path (Split-Path -Parent $PSScriptRoot) 'docs/aide-dev.txt'
+            if (Test-Path -LiteralPath $devHelp -PathType Leaf) {
+                Get-Content -LiteralPath $devHelp -Encoding UTF8
+            } else {
+                Write-Output 'DEV : node {start|stop|restart|debug|status|rebuild|version|install|update|outdated|build|audit|shell|logs}'
+                Write-Output 'DEV : composer {version|install|update|outdated|audit|shell}'
+                Write-Output 'Alias : node-install, composer-install, etc.'
+            }
+        }
+        exit 0
+    }
+    if ($Action -match '^(node|composer)-' -and $profile -ne 'dev') {
+        throw 'Commande réservée au développement.'
+    }
     $env:SITE_ENV = if ($profile -eq 'prod') { 'production' } else { 'local' }
     $env:APP_ENV = $env:SITE_ENV
     $env:JDGENEST_ENV = $profile
+    if ($Action -in 'doctor','apply','install','start','restart','rollback','worker','scheduler' -or
+        ($Action -eq 'update' -and $Mode -ne 'check')) {
+        # Only read storage settings; never print or evaluate the env file.
+        $mountValues = @{}
+        if (Test-Path -LiteralPath $envFile -PathType Leaf) {
+            foreach ($line in Get-Content -LiteralPath $envFile -Encoding UTF8) {
+                if ($line -match '^\s*(DATABASE_MOUNT_TYPE|DATABASE_MOUNT_SOURCE|STORAGE_MOUNT_TYPE|STORAGE_MOUNT_SOURCE|IMAGES_MOUNT_TYPE|IMAGES_MOUNT_SOURCE|JDGENEST_RESTART_POLICY)\s*=\s*([^#]*)') {
+                    $mountValues[$Matches[1]] = $Matches[2].Trim().Trim([char]34,[char]39)
+                }
+            }
+        }
+        foreach ($key in @($mountValues.Keys) + @('DATABASE_MOUNT_TYPE','DATABASE_MOUNT_SOURCE','STORAGE_MOUNT_TYPE','STORAGE_MOUNT_SOURCE','IMAGES_MOUNT_TYPE','IMAGES_MOUNT_SOURCE','JDGENEST_RESTART_POLICY')) {
+            $processValue = [Environment]::GetEnvironmentVariable($key, 'Process')
+            if ($null -ne $processValue) { $mountValues[$key] = $processValue }
+        }
+        foreach ($prefix in 'DATABASE','STORAGE','IMAGES') {
+            $type = $mountValues["${prefix}_MOUNT_TYPE"]
+            if (-not $type) { $type = 'volume' }
+            if ($type -notin 'volume','bind') { throw "Type de montage invalide : $prefix" }
+            if ($type -eq 'bind') {
+                $source = $mountValues["${prefix}_MOUNT_SOURCE"]
+                if ($mountValues['JDGENEST_RESTART_POLICY'] -ne 'no') { throw 'Les chemins externes exigent JDGENEST_RESTART_POLICY=no.' }
+                if (-not $source -or -not [IO.Path]::IsPathRooted($source) -or -not (Test-Path -LiteralPath $source -PathType Container)) {
+                    throw "Répertoire de données absent ou chemin non absolu : $prefix"
+                }
+            }
+        }
+    }
     if ($profile -eq 'prod' -and -not $resolvedConfig) {
         throw 'Windows local launcher supports DEV only. Use the server Bash launcher for PROD.'
     }
@@ -81,6 +136,22 @@ try {
     $secretMode = & "$PSScriptRoot/secret-mode.ps1" $(if ($resolvedConfig) { $resolvedConfig } else { '.env' })
     $compose += @('-f',"environnement/secrets-$secretMode.yml")
     if ($env:JDGENEST_MAIL_SECRET -eq '1') { $compose += @('-f',"environnement/config/mail-secret-$secretMode.yml",'-f','environnement/config/mail-secret-async.yml') }
+    $services = @('site','web')
+    $buildServices = @('site','web')
+    if ($profile -eq 'dev') {
+        $services += 'node'
+        $buildServices += @('node','composer')
+    }
+    function Start-DevNode {
+        if ($profile -eq 'dev') {
+            docker @compose up -d --wait --no-build node
+            if ($LASTEXITCODE) { throw 'Démarrage de Vite impossible.' }
+        }
+    }
+    function Invoke-ComposerTool {
+        docker @compose run --rm --no-deps -T composer @args
+        if ($LASTEXITCODE) { throw "Composer a échoué (code $LASTEXITCODE)." }
+    }
     switch ($Action) {
         'config' { docker @compose --profile worker --profile scheduler config --quiet }
         { $_ -in 'doctor','apply' } {
@@ -99,13 +170,23 @@ try {
                 if ($LASTEXITCODE) { throw 'Contrôle Laravel, MariaDB ou Redis échoué.' }
                 docker @compose exec -T web wget -qO /dev/null http://127.0.0.1:8080/fpm-ping
                 if ($LASTEXITCODE) { throw 'Contrôle Nginx échoué.' }
-                Write-Output 'Laravel, PHP-FPM, MariaDB, Redis et Nginx répondent.'
+                if ($profile -eq 'dev') {
+                    docker @compose exec -T node node --version
+                    if ($LASTEXITCODE) { throw 'Node indisponible.' }
+                    docker @compose exec -T node pnpm --version
+                    if ($LASTEXITCODE) { throw 'pnpm indisponible.' }
+                    docker @compose exec -T node node -e "fetch('http://127.0.0.1:5173/@vite/client').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+                    if ($LASTEXITCODE) { throw 'Vite indisponible.' }
+                    Invoke-ComposerTool --version
+                }
+                Write-Output 'Laravel, PHP-FPM, MariaDB, Redis et Nginx répondent.' 
             } else {
                 $running = @(docker @compose --profile worker --profile scheduler ps --status running --services)
                 if ($LASTEXITCODE) { throw 'Services indisponibles.' }
                 if ($isLocal) { & "$PSScriptRoot\demarrer.ps1" }
                 else { docker @compose up -d --wait --no-build site web }
                 if ($LASTEXITCODE) { throw 'Application de la configuration impossible.' }
+                Start-DevNode
                 foreach ($service in @('worker','scheduler')) {
                     if ($running -contains $service) {
                         if ($isLocal) { & "$PSScriptRoot\demarrer-taches.ps1" -Service $service }
@@ -116,7 +197,7 @@ try {
             }
         }
         'build' {
-            docker @compose build site web
+            docker @compose build @buildServices
             if ($LASTEXITCODE) { throw 'Construction des images impossible.' }
         }
         'install' {
@@ -133,11 +214,12 @@ try {
             }
             docker @compose --profile worker --profile scheduler config --quiet
             if ($LASTEXITCODE) { throw 'Configuration Compose invalide.' }
-            docker @compose build site web
+            docker @compose build @buildServices
             if ($LASTEXITCODE) { throw 'Construction des images impossible.' }
             if ($isLocal) { & "$PSScriptRoot\demarrer.ps1" }
             else { docker @compose up -d --wait --no-build site web }
             if ($LASTEXITCODE) { throw 'Démarrage des services impossible.' }
+            Start-DevNode
             Write-Output 'Installation des services terminée. Aucune migration de base de données n''a été exécutée.'
         }
         'start' {
@@ -146,6 +228,8 @@ try {
             if ($LASTEXITCODE) { throw 'Invalid prerequisites.' }
             if ($isLocal) { & "$PSScriptRoot\demarrer.ps1" }
             else { docker @compose up -d --wait --no-build site web }
+            if ($LASTEXITCODE) { throw 'Démarrage des services impossible.' }
+            Start-DevNode
         }
         { $_ -in 'update','rollback' } {
             if ($Action -eq 'update') {
@@ -247,16 +331,56 @@ try {
                     if ($LASTEXITCODE) { throw "Actualisation impossible : $service" }
                 }
             }
+            if ($Action -eq 'update' -and $profile -eq 'dev') {
+                docker @compose build node composer
+                if ($LASTEXITCODE) { throw 'Construction des outils DEV impossible.' }
+                Start-DevNode
+            }
             Write-Output 'Images locales appliquées. Aucune migration automatique.'
         }
         'stop' { docker @compose --profile worker --profile scheduler stop }
         'restart' {
             if ($isLocal) {
-                docker @compose stop site web
+                docker @compose stop @services
                 if ($LASTEXITCODE) { throw 'Arrêt impossible.' }
                 & "$PSScriptRoot\demarrer.ps1"
-            } else { docker @compose restart site web }
+                if ($LASTEXITCODE) { throw 'Redémarrage du site impossible.' }
+                Start-DevNode
+            } else { docker @compose restart @services }
         }
+        'node-start' { Start-DevNode }
+        'node-stop' { docker @compose stop node }
+        'node-restart' {
+            docker @compose stop node
+            if ($LASTEXITCODE) { throw 'Arrêt de Vite impossible.' }
+            Start-DevNode
+        }
+        'node-debug' {
+            docker @compose stop node
+            if ($LASTEXITCODE) { throw 'Arrêt de Vite impossible.' }
+            Write-Host 'Vite en mode debug (Ctrl+C pour quitter, puis node start pour revenir au mode normal).'
+            docker @compose run --rm --service-ports --no-deps node sh -ec 'rm -f public/hot; pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store; exec pnpm dev --host 0.0.0.0 --strictPort --debug'
+        }
+        'node-status' { docker @compose ps -a node }
+        'node-rebuild' { docker @compose up -d --build --force-recreate --wait node }
+        'node-version' {
+            docker @compose exec -T node node --version
+            if ($LASTEXITCODE) { throw 'Node indisponible.' }
+            docker @compose exec -T node pnpm --version
+        }
+        'node-install' { docker @compose exec -T node pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store }
+        'node-update' { docker @compose exec -T node pnpm update --ignore-scripts --store-dir=/pnpm/store }
+        'node-outdated' { docker @compose exec -T node pnpm outdated }
+        'node-build' { docker @compose exec -T node pnpm build }
+        'node-audit' { docker @compose exec -T node pnpm audit }
+        'node-shell' { docker @compose exec node sh }
+        'node-logs' { docker @compose logs --tail=100 -f node }
+        'composer-version' { Invoke-ComposerTool --version }
+        'composer-install' { Invoke-ComposerTool install --no-interaction --no-plugins --no-scripts --prefer-dist }
+        'composer-update' { Invoke-ComposerTool update --no-interaction --no-plugins --no-scripts --prefer-dist }
+        'composer-outdated' { Invoke-ComposerTool outdated --locked }
+        'composer-audit' { Invoke-ComposerTool audit --locked }
+        'composer-shell' { docker @compose run --rm --no-deps --entrypoint sh composer -i }
         'status' { docker @compose --profile worker --profile scheduler ps }
         'logs' { docker @compose --profile worker --profile scheduler logs --tail=100 }
         { $_ -in 'worker','scheduler' } {
