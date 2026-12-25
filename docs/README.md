@@ -14,6 +14,7 @@
 | Créer ou récupérer les identifiants Docker | [Assistant des secrets](secrets.md) |
 | Vérifier une modification sans données réelles | [Tests isolés](testing.md) |
 | Comprendre une erreur au démarrage | [Diagnostic](troubleshooting.md) |
+| Configurer les volumes ou comprendre les permissions | [Stockage](commandes.md#emplacement-des-données-du-site) · [Permissions](docker.md#utilisateurs-et-permissions) |
 | Préparer une mise à jour, une sauvegarde ou un retour arrière | [Déploiement](deployment.md) |
 | Administrer les services, les volumes et les tâches | [Guide Docker détaillé](docker.md) |
 

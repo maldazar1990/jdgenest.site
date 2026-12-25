@@ -33,6 +33,9 @@ environnement/**
 !environnement/scripts/worker.sh
 !environnement/scripts/health.php
 !environnement/scripts/start.sh
+!environnement/scripts/check-site-permissions.sh
+!environnement/scripts/check-web-permissions.sh
+!environnement/scripts/composer-start.sh
 **/.env*
 **/*.sqlite*
 **/*.sql*

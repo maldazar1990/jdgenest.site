@@ -2,6 +2,20 @@ param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Arguments)
 $ErrorActionPreference = 'Stop'
 if ($null -eq $Arguments -or $Arguments.Count -eq 0) { $Arguments = @('help') }
 if ($Arguments.Count -eq 1 -and $Arguments[0] -in '--help','-h') { $Arguments = @('help') }
+if ($Arguments[0] -eq 'permissions') {
+    if ($Arguments.Count -lt 2 -or $Arguments[1] -ne 'fix') { throw 'Usage : jdgenest permissions fix [--env-file FICHIER]' }
+    $settings = Join-Path $PSScriptRoot '.env'
+    $mode = @('--windows-dev')
+    if ($Arguments.Count -eq 4 -and $Arguments[2] -eq '--env-file') {
+        $settings = (Resolve-Path -LiteralPath $Arguments[3]).Path
+        $mode = @()
+    } elseif ($Arguments.Count -ne 2) { throw 'Usage : jdgenest permissions fix [--env-file FICHIER]' }
+    if (-not (Test-Path -LiteralPath $settings -PathType Leaf)) { throw 'Fichier de configuration introuvable.' }
+    $bash = Join-Path $env:ProgramFiles 'Git/bin/bash.exe'
+    if (-not (Test-Path -LiteralPath $bash -PathType Leaf)) { throw 'Git Bash est requis.' }
+    & $bash (Join-Path $PSScriptRoot 'environnement/scripts/permissions.sh').Replace('\','/') @mode $settings.Replace('\','/')
+    exit $LASTEXITCODE
+}
 if ($Arguments[0] -in 'update','rollback') {
     $action = $Arguments[0]
     $rest = @($Arguments | Select-Object -Skip 1)

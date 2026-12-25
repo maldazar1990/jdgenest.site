@@ -1,3 +1,3 @@
 # Environnement Docker
 
-Le [guide op?rationnel Docker](../docs/docker.md) se trouve dans la documentation du projet.
+Voir le [guide Docker](../docs/docker.md), les [commandes](../docs/commandes.md) et le modèle [`.env.example`](../.env.example).

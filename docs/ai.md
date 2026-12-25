@@ -10,6 +10,7 @@ Commencer par les [instructions du dépôt](../AGENTS.md). Repérer la tâche da
 | Quelle configuration s’applique ? | [Compose](../docker-compose.yml), [profil Windows](../environnement/dev.yml), [tâches](../environnement/async.yml) et modèles sans secrets |
 | Quelle version est utilisée ? | [Verrouillage PHP](../code/composer.lock), [verrouillage JS](../code/pnpm-lock.yaml) et [images Docker](../environnement/Dockerfile) |
 | Comment vérifier le résultat ? | [Tests isolés](testing.md) et contrôles ciblés du diff |
+| Quels volumes et permissions sont concernés ? | [Montages Compose](../docker-compose.yml), [garde du disque](../environnement/scripts/data-mount.sh) et [permissions fix](../environnement/scripts/permissions.sh) |
 | Une publication implique-t-elle un déploiement ? | [Workflow ARM64](../.github/workflows/arm64-images.yml) et [procédure serveur](deployment.md) |
 
 Dans une demande à un agent, préciser le résultat attendu, la cible et les données de test. Exemple de demande pour le développement local :

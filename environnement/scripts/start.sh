@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+sh /usr/local/bin/check-site-permissions
 key=/run/secrets/app_key
 for file in "$key" /run/secrets/db_password /run/secrets/redis_password; do
     test -s "$file" || exit 1

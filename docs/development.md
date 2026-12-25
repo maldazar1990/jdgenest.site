@@ -6,7 +6,7 @@ Consulter la [FAQ du développeur](faq.md) pour ajouter une bibliothèque, confi
 
 ## Reprendre une session
 
-Démarrer Docker Desktop en mode Linux, puis ouvrir PowerShell à la racine Git. Utiliser le compte Windows qui a protégé la clé Laravel avec DPAPI.
+Démarrer Docker Desktop en mode Linux, puis ouvrir PowerShell à la racine Git. Vérifier que la configuration et les secrets nécessaires sont disponibles.
 
 ```powershell
 .\jdgenest.ps1 start

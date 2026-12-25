@@ -133,8 +133,6 @@ release_main() {
         backups=$(cd "$backups" && pwd -P)
         [[ $backups != "$root" && $backups != "$root/"* ]] || fail_release 'Sauvegardes hors du dépôt uniquement.'
     fi
-    docker image tag "$current_site" "jdgenest-site:recovery-$project"
-    docker image tag "$current_web" "jdgenest-web:recovery-$project"
     if [[ $action == rollback ]]; then
         [[ -f $state.previous ]] || fail_release 'Aucune paire précédente enregistrée.'
         read -r next_site next_web < "$state.previous"
@@ -159,6 +157,8 @@ release_main() {
     if [[ -n $backups ]]; then
         bash "$root/environnement/scripts/backup.sh" --all "$settings" "$backups/$project-$(date -u +%Y%m%dT%H%M%SZ)-$$"
     fi
+    docker image tag "$current_site" "jdgenest-site:recovery-$project"
+    docker image tag "$current_web" "jdgenest-web:recovery-$project"
     # Preserve the two actual running images, including after a tag was moved.
     docker image tag "$current_site" "jdgenest-site:previous-$project"
     docker image tag "$current_web" "jdgenest-web:previous-$project"

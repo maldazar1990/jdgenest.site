@@ -9,6 +9,9 @@ Respecter les conventions et les modifications existantes. Tenir compte de la ca
 - Commencer par [l’index](docs/README.md) et le guide pertinent. La [FAQ](docs/faq.md) contient aussi des exemples à implémenter. Confirmer le comportement dans les [sources du projet](docs/ai.md) avant d’agir.
 - Distinguer le profil Windows local du profil serveur. Pour un contrôle, privilégier `config`, `init --check` et `status`. Les commandes `init`, `install`, `start` et `apply` peuvent créer des fichiers de secrets.
 - Pour compiler des modifications locales, utiliser `build` puis `start` sur la cible de développement autorisée. La commande `update` synchronise Git et peut remplacer les images actives. Même `update --check` contacte le dépôt distant.
+- `.env.example` décrit la configuration racine : les noms de volumes existants restent utilisés par défaut. Les chemins `*_MOUNT_SOURCE`, le disque Linux et l'UUID ne déplacent aucune donnée ; vérifier la cible avant toute bascule.
+- `init --check` ne contrôle pas les droits effectifs dans les conteneurs. `start`, `install` et `apply` exécutent des contrôles de permissions qui peuvent créer les volumes manquants du projet ; `doctor` suppose les services actifs.
+- `permissions fix` modifie des permissions après confirmation : vérifier son périmètre dans les scripts et obtenir l'autorisation explicite avant exécution. Il refuse les bind mounts et les volumes non attribuables au projet ; il ne corrige pas les fichiers descendants, MariaDB ou le code source.
 - Dans le compte rendu, distinguer les contrôles exécutés, les simulations et les vérifications restantes. Une compilation locale ne prouve ni la publication GHCR ni le déploiement.
 
 ## Administration de l’environnement
@@ -23,7 +26,7 @@ Privilégier les [commandes du projet](docs/commandes.md) via `jdgenest`. Si la 
 
 Consulter [développement](docs/development.md) pour les changements courants, [sécurité](docs/security.md) pour les accès, [données](docs/database.md) pour le schéma et [déploiement](docs/deployment.md) pour les opérations. Ne pas charger tout l'index par défaut.
 
-Choisir seulement les compétences pertinentes dans `.agents/skills/`. Déléguer les tâches indépendantes ou une vérification spécialisée lorsque leur valeur le justifie. 
+Pour les opérations Docker et les volumes du projet, consulter la compétence locale [docker-project](.agents/skills/docker-project/SKILL.md). Choisir seulement les autres compétences pertinentes et déléguer lorsque leur valeur le justifie.
 
 ## Laravel Boost et intelligence artificielle
 

@@ -30,7 +30,7 @@ Pour **changer les dépendances**, les exemples ci-dessous utilisent aussi les o
 | Ajouter un paquet PHP ou mettre Laravel à jour | Composer 2 et PHP 8.6 avec les extensions du [projet](../code/composer.json) |
 | Exécuter Artisan sur le site démarré | Le lanceur PowerShell suffit |
 
-Les commandes `jdgenest npm`, `jdgenest pnpm` et `jdgenest composer` ne sont pas disponibles. Les outils de compilation sont dans les étapes de construction Docker. Modifier les manifestes et les fichiers de verrouillage dans le dépôt pour conserver les changements.
+En développement, les lanceurs proposent `jdgenest node` et `jdgenest composer` avec leurs sous-commandes ; consulter `jdgenest help`. Il n'existe pas de commande racine `jdgenest npm` ou `jdgenest pnpm`. Les outils dans le tableau restent nécessaires pour les exemples exécutés directement sur le poste.
 
 ### Le projet est déjà installé. Comment reprendre ?
 
@@ -251,13 +251,7 @@ Examiner les migrations et les tester sur une copie isolée. Après sauvegarde e
 jdgenest artisan --env-file /etc/jdgenest/site.prod.defaults migrate --force
 ```
 
-Vérifier les articles, images, comptes, MFA, formulaires, messages administratifs et les opérations d'écriture. Ne pas utiliser `migrate:fresh` ou `db:wipe`. Si le lanceur Artisan signale un secret non défini, utiliser temporairement :
-
-```bash
-docker exec jdgenest-site-1 sh /usr/local/bin/site-start php artisan migrate:status
-```
-
-Corriger ensuite le lanceur dans Git : il doit charger les mêmes fichiers Compose DEV/PROD, secrets env/file et SMTP facultatif que `site.sh`.
+Vérifier les articles, images, comptes, MFA, formulaires, messages administratifs et les opérations d'écriture. Ne pas utiliser `migrate:fresh` ou `db:wipe`. Si le lanceur échoue, diagnostiquer la configuration et les secrets sans les afficher ; voir [Dépannage](troubleshooting.md).
 
 ### Comment configurer Cloudflare Tunnel ?
 

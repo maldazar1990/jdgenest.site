@@ -14,13 +14,13 @@ Sur Windows, prévoir **Git pour Windows avec Git Bash**, **PowerShell**, **Dock
 
 Après avoir cloné le dépôt, ouvrir PowerShell à la racine, là où se trouve `jdgenest.ps1`. Les commandes ci-dessous fonctionnent sans installer de raccourci.
 
-**1. Préparer les secrets**
+**1. Préparer la configuration et les secrets**
 
 ```powershell
-.\jdgenest.ps1 init
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Pour un projet neuf sans données à reprendre, choisir **1** pour générer les secrets. Si une base ou une sauvegarde existe déjà, récupérer la clé Laravel et les mots de passe d’origine avec le [guide des secrets](docs/secrets.md).
+Le modèle utilise `SECRET_MODE=env` : renseigner les champs secrets requis dans le `.env` privé. Pour utiliser l'assistant de fichiers, choisir `SECRET_MODE=file`, renseigner `SECRET_DIR`, puis lancer `init --secrets`. Pour une reprise, conserver la clé Laravel et les mots de passe d'origine. Voir le [guide des secrets](docs/secrets.md).
 
 **2. Configurer le navigateur local**
 
@@ -94,10 +94,11 @@ Pour les actions du tableau, remplacer `ACTION` dans `.\jdgenest.ps1 ACTION` en 
 | `install` | Préparer les images et démarrer les services |
 | `start` / `stop` | Démarrer ou arrêter l’environnement |
 | `status` / `doctor` | Voir les services ou tester leurs connexions |
+| `permissions fix` | Proposer une correction limitée de volumes Docker identifiés |
 | `build` | Reconstruire les images locales sans démarrer |
 | `apply` | Appliquer les paramètres avec les images disponibles |
 | `update --check` | Comparer la branche avec sa branche distante sans déployer |
 
-Les commandes de sauvegarde, de restauration et d’Artisan utilisent une syntaxe particulière pour sélectionner le serveur. Voir les [exemples par environnement](docs/commandes.md#choisir-le-lanceur).
+Les commandes de sauvegarde, de restauration, de permissions et d’Artisan utilisent `--env-file` pour sélectionner le serveur. Voir les [exemples par environnement](docs/commandes.md#choisir-le-lanceur). `permissions fix` ne couvre pas les montages hôte ni tous les fichiers : consulter ses [conditions et limites](docs/docker.md#utilisateurs-et-permissions).
 
 **Pour aller plus loin** · [Toutes les commandes](docs/commandes.md) · [Tests isolés](docs/testing.md) · [Dépannage](docs/troubleshooting.md) · [Index de la documentation](docs/README.md)

@@ -1,291 +1,101 @@
-JDGENEST.SITE — GESTION DOCKER
-==============================
+JDGENEST.SITE — COMMANDES DOCKER
+================================
 
-Gestion portable sous Windows, Linux et macOS.
-Architectures AMD64 et ARM64 selon les images disponibles.
+Depuis la racine du dépôt :
 
-PRÉREQUIS
----------
+  Windows :      .\jdgenest.ps1 ACTION
+  Linux/macOS :  bash jdgenest.sh ACTION
+  Installé :     jdgenest ACTION
 
-  Docker Engine ou Docker Desktop
-  Docker Compose
-  Docker Buildx avec BuildKit
-  OpenSSL pour la génération des secrets
+Docker, Compose et Buildx sont requis. Git Bash est nécessaire pour
+certaines opérations Windows ; OpenSSL sert à générer les secrets.
+AMD64 et ARM64 dépendent de la disponibilité des images.
+Sur macOS, utiliser un Bash récent : le Bash 3.2 fourni ne couvre pas
+toutes les fonctions. La garde UUID des disques est réservée à Linux.
 
-  Sous Windows, certaines opérations nécessitent Git Bash.
+CONFIGURATION ET DIAGNOSTIC
+--------------------------
 
-  Vérification :
-
-    docker version
-    docker compose version
-    docker buildx version
-
-UTILISATION
------------
-
-  Depuis la racine du dépôt :
-
-    Windows (PowerShell)
-      .\jdgenest.ps1 ACTION
-
-    Linux et macOS (Bash)
-      bash jdgenest.sh ACTION
-
-    Lanceur installé
-      jdgenest ACTION
-
-  Configuration explicite :
-
-    .\jdgenest.ps1 ACTION FICHIER
-    bash jdgenest.sh ACTION FICHIER
-    jdgenest ACTION FICHIER
-
-  Aide :
-
-    jdgenest help
-    jdgenest --help
-    jdgenest init --help
-
-ENVIRONNEMENTS
---------------
-
-  Développement :
-
-    SITE_ENV=local
-    RELEASE=dev
-
-  Production :
-
-    SITE_ENV=production
-    RELEASE=prod
-
-  Configuration locale :
-
-    .env à la racine du dépôt
-
-  Configuration serveur recommandée :
-
-    /etc/jdgenest/site.prod.defaults
-
-  Un fichier explicitement fourni est prioritaire.
-
-  Exemple :
-
-    jdgenest install /etc/jdgenest/site.prod.defaults
-
-CONFIGURATION ET SECRETS
-------------------------
-
-  init                    Préparer la configuration et les secrets
-  init --help             Afficher les méthodes d'initialisation
-  init --check            Vérifier sans rien modifier
-  init --check-only       Alias de --check
-  init --secrets          Ouvrir le menu de gestion des secrets
-  init --from-env         Importer les champs SECRET_* manquants
-  init --from-dir DIR     Importer les secrets depuis un dossier
-  init --manual           Saisir et confirmer les secrets
-  init --non-interactive  Initialiser sans interaction
-  init --fresh            Générer les secrets d'un nouveau projet
-  init --migration        Vérifier les secrets avant migration
-
-  init --import-laravel FICHIER
-                          Importer les paramètres portables d'une
-                          ancienne application Laravel
-
-  config                  Valider la configuration Compose
-  doctor                  Diagnostiquer les services actifs
-  apply                   Appliquer la configuration existante
-
-  Modes de gestion des secrets :
-
-    SECRET_MODE=env       Secrets définis dans la configuration
-    SECRET_MODE=file      Secrets stockés dans SECRET_DIR
-
-  Les modes sont indépendants du système d'exploitation
-  et de l'environnement DEV ou PROD.
-
-  Le mode file est recommandé en production.
-
-  Fichiers de secrets :
-
-    app_key               Clé de chiffrement Laravel
-    db_password           Mot de passe MariaDB de Laravel
-    db_root               Mot de passe administrateur MariaDB
-    redis_password        Mot de passe Redis
-    mail_password         Mot de passe SMTP, si activé
-
-  Exemple de configuration serveur :
-
-    SECRET_MODE=file
-    SECRET_DIR=/etc/jdgenest/secrets
-
-  Générer les secrets d'une nouvelle installation :
-
-    jdgenest init --fresh /etc/jdgenest/site.prod.defaults
-
-  Gérer les secrets existants :
-
-    jdgenest init --secrets /etc/jdgenest/site.prod.defaults
-
-  Vérifier les secrets :
-
-    jdgenest init --check /etc/jdgenest/site.prod.defaults
-
-  Lors d'une migration, conserver la clé Laravel originale
-  si des données chiffrées en dépendent.
-
-INSTALLATION ET SERVICES
-------------------------
-
-  install                 Préparer et démarrer les services
-  build                   Construire les images Docker
-  start                   Démarrer sans reconstruire les images
-  stop                    Arrêter les services et les tâches
-  restart                 Redémarrer le site et le serveur web
-  status                  Afficher l'état des services
+  help                    Afficher cette aide
+  init [OPTION] [FICHIER] Préparer configuration et secrets
+  init --help             Afficher les options d'initialisation
+  init --check            Contrôler sans modifier les fichiers
+  config                  Valider Compose
+  status                  Afficher les services
   logs                    Afficher les 100 dernières lignes
+  doctor                  Contrôler les services actifs
+  permissions fix         Proposer une correction ciblée des volumes
 
-  L'installation utilise les images du registre si celui-ci
-  est configuré. Sinon, les images sont construites localement.
+La configuration ordinaire est .env à la racine. Un fichier serveur
+explicite peut être fourni en dernier pour init, config ou status.
+Pour permissions fix, utiliser --env-file FICHIER.
 
-  BuildKit permet notamment :
+init --check ne vérifie pas les permissions effectives des volumes.
+permissions fix inspecte le conteneur site existant : ses montages
+peuvent différer du .env modifié depuis sa création. Elle demande
+confirmation et refuse notamment les bind mounts et volumes étrangers.
+Elle ne corrige ni le code, ni bootstrap/cache, ni les fichiers enfants.
 
-    - La compilation parallèle des étapes indépendantes.
-    - La réutilisation des caches Composer et pnpm.
-    - La construction d'images AMD64 et ARM64.
-    - L'optimisation des constructions multi-stage.
+SERVICES ET MISE À JOUR
+----------------------
 
-  L'installation n'exécute pas automatiquement les migrations
-  de base de données.
-
-MISE À JOUR
------------
-
+  build                   Construire les images locales
+  install                 Préparer les images et démarrer
+  start                   Démarrer sans construire
+  apply                   Appliquer la configuration existante
+  stop                    Arrêter les services et tâches
+  restart                 Redémarrer le site
+  worker / scheduler      Démarrer la tâche correspondante
+  stop-worker / stop-scheduler
+                          Arrêter la tâche correspondante
+  artisan ...             Exécuter Artisan dans le conteneur actif
   update                  Actualiser le site et les tâches actives
-  update --check          Vérifier sans déployer
-  update --full           Forcer une reconstruction complète
-  update --assets         Forcer la compilation frontend
-  update --composer       Forcer l'installation Composer
-
+  update --check          Comparer au dépôt distant sans déployer
+  update --full           Reconstruire complètement en mode local
+  update --assets         Reconstruire les assets en mode local
+  update --composer       Reconstruire les dépendances en mode local
   rollback --confirm-compatible
                           Réactiver les images précédentes
 
-  Le rollback ne restaure pas les données.
+L'installation n'exécute pas les migrations. Le rollback ne restaure
+pas les données : vérifier la compatibilité avec la base actuelle.
+start ne relance pas automatiquement worker et scheduler après stop.
 
-  Vérifier la compatibilité des images précédentes avec
-  la structure actuelle de la base de données.
+DONNÉES ET SAUVEGARDES
+---------------------
 
-  Les options de reconstruction concernent le mode local.
+  backup [--env-file FICHIER] [--db|--files|--all] NOUVEAU_DOSSIER
+  restore [--env-file FICHIER] [--db|--files|--all] DOSSIER
+  migrate-legacy [--env-file FICHIER] SQL IMAGES STORAGE NOUVEAU_DOSSIER
 
-SAUVEGARDE ET RESTAURATION
--------------------------
+Sous Windows, migrate-legacy exige --env-file. La restauration utilise
+un projet isolé et ne réalise pas de bascule. Sauvegarder les secrets
+séparément et prévoir une fenêtre sans écriture pour la cohérence.
 
-  backup DOSSIER          Sauvegarder les données persistantes
-  restore DOSSIER         Restaurer dans un projet isolé
-  migrate-legacy          Importer un ancien site non conteneurisé
+Les volumes nommés restent le défaut. Pour un répertoire existant,
+configurer le type bind et le chemin avec les paires suivantes :
 
-  Options de backup et restore :
+  DATABASE_MOUNT_TYPE / DATABASE_MOUNT_SOURCE
+  STORAGE_MOUNT_TYPE  / STORAGE_MOUNT_SOURCE
+  IMAGES_MOUNT_TYPE   / IMAGES_MOUNT_SOURCE
 
-    --env-file FICHIER    Utiliser une configuration spécifique
-    --db                  MariaDB uniquement
-    --files               Images et stockage Laravel uniquement
-    --all                 Toutes les données (défaut)
+Sous Linux,
+définir JDGENEST_DATA_MOUNT, JDGENEST_DATA_UUID et
+JDGENEST_RESTART_POLICY=no. Changer ces valeurs ne déplace pas les données.
+Le lanceur vérifie le disque avant les actions concernées ; Docker direct,
+les anciens conteneurs et une panne après démarrage ne sont pas couverts.
 
-  Exemples :
+SECRETS ET DOCUMENTATION
+-----------------------
 
-    jdgenest backup --all DOSSIER
-    jdgenest restore --all DOSSIER
+SECRET_MODE=file utilise les fichiers de SECRET_DIR ; SECRET_MODE=env
+utilise les variables SECRET_* de la configuration privée. Ne jamais
+versionner les secrets. Lors d'une migration, conserver la clé Laravel
+originale lorsque des données chiffrées en dépendent.
 
-  Les secrets doivent être sauvegardés séparément.
-
-  Une fenêtre sans écriture est nécessaire pour garantir
-  la cohérence entre la base de données et les fichiers.
-
-  Vérifier régulièrement la restauration des sauvegardes.
-
-LARAVEL ET TÂCHES DE FOND
-------------------------
-
-  artisan ...             Exécuter une commande Artisan
-  worker                  Démarrer le worker
-  scheduler               Démarrer le planificateur
-  stop-worker             Arrêter le worker
-  stop-scheduler          Arrêter le planificateur
-
-  Artisan accepte --env-file FICHIER.
-
-  Exemples :
-
-    jdgenest artisan migrate:status
-    jdgenest artisan cache:clear
-    jdgenest artisan config:cache
-    jdgenest artisan route:cache
-    jdgenest artisan view:cache
-
-DÉPLOIEMENT EN PRODUCTION
-------------------------
-
-  1. Préparer la configuration et les secrets.
-
-    jdgenest init /etc/jdgenest/site.prod.defaults
-
-  2. Vérifier les secrets.
-
-    jdgenest init --check /etc/jdgenest/site.prod.defaults
-
-  3. Valider la configuration Docker.
-
-    jdgenest config /etc/jdgenest/site.prod.defaults
-
-  4. Installer les services.
-
-    jdgenest install /etc/jdgenest/site.prod.defaults
-
-  5. Vérifier les services.
-
-    jdgenest status /etc/jdgenest/site.prod.defaults
-    jdgenest doctor /etc/jdgenest/site.prod.defaults
-
-  6. Activer les tâches de fond.
-
-    jdgenest worker /etc/jdgenest/site.prod.defaults
-    jdgenest scheduler /etc/jdgenest/site.prod.defaults
-
-SÉCURITÉ
---------
-
-  - Ne jamais versionner les secrets.
-  - Ne jamais afficher les secrets dans les journaux.
-  - Désactiver APP_DEBUG en production.
-  - Restreindre les permissions des fichiers privés.
-  - Ne pas exposer directement MariaDB ou Redis sur Internet.
-  - Sauvegarder les secrets séparément des données.
-  - Restaurer uniquement des sauvegardes fiables.
-  - Vérifier la compatibilité avant une mise à jour ou un rollback.
-
-  Permissions recommandées sous Linux :
-
-    Configuration privée : 640
-    Dossier des secrets  : 700
-    Fichiers de secrets  : 600
-
-  Adapter les permissions aux utilisateurs des conteneurs,
-  sans rendre les secrets accessibles publiquement.
-
-DOCUMENTATION
--------------
-
-  docs/commandes.md
-    Prérequis, configuration, migration et restauration.
-
-  environnement/docs/init.txt
-    Initialisation et gestion des secrets.
-
-  environnement/docs/secrets.md
-    Guide de gestion et de sauvegarde des secrets.
-
-  environnement/docs/docker.md
-    Architecture et configuration Docker.
-
+  environnement/docs/init.txt   Options et gestion des secrets
+  docs/commandes.md             Référence des commandes et fichiers
+  docs/docker.md                Volumes, permissions et restauration
+  docs/deployment.md            Déploiement et retour arrière
   environnement/config/production.example
-    Exemple de configuration serveur.
+                                Exemple de configuration serveur

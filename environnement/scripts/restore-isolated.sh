@@ -97,6 +97,7 @@ gzip -dc "$archive/database.sql.gz" | "${compose[@]}" exec -T db sh -ec '
 '
 fi
 if [[ $scope != db ]]; then
+"${compose[@]}" run --rm -T --no-deps --entrypoint sh site /usr/local/bin/check-site-permissions
 for volume in images storage; do
     case "$volume" in
         images) target=/srv/site/public/images ;;
@@ -105,6 +106,8 @@ for volume in images storage; do
     "${compose[@]}" run --rm -T --no-deps --entrypoint tar site \
         -xzf - --no-same-owner --no-same-permissions -C "$target" < "$archive/$volume.tar.gz"
 done
+"${compose[@]}" run --rm -T --no-deps --entrypoint sh site /usr/local/bin/check-site-permissions
+"${compose[@]}" run --rm -T --no-deps --pull never --entrypoint sh web /docker-entrypoint.d/40-check-permissions.sh
 fi
 echo "Restauration isolée terminée dans $project. Les volumes sont conservés."
 echo "Le projet ne démarre pas automatiquement le site, le worker ou le planificateur."

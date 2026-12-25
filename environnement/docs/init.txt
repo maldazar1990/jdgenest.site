@@ -1,186 +1,61 @@
-JDGENEST — Initialisation des secrets Docker
-
-UTILISATION
+JDGENEST — INITIALISATION ET SECRETS
+===================================
 
   jdgenest init [OPTION] [FICHIER]
+  jdgenest init --import-laravel FICHIER
 
-  Sans option, le menu apparaît si des secrets manquent dans un terminal.
-  Sans terminal ou en CI, seuls les secrets manquants sont importés.
+Sans fichier explicite, init utilise /etc/jdgenest/site.prod.defaults
+s'il existe, sinon le .env du dépôt. SITE_ENV ou APP_ENV choisit le
+profil : local/dev/development ou production/prod. Sous Windows local,
+utiliser PowerShell ; certaines opérations exigent Git Bash.
 
 OPTIONS
+-------
 
-  --secrets          Ouvrir le menu même si tout est présent
-  --fresh            Générer les secrets pour un projet neuf
-  --from-env         Importer les champs SECRET_* du fichier choisi
-  --import-laravel FICHIER
-                     Créer .env depuis un modèle et les réglages
-                     portables d'une ancienne application Laravel
-  --from-dir DOSSIER Importer les fichiers originaux depuis DOSSIER
-  --manual           Saisir et confirmer les valeurs sans les afficher
-  --check            Contrôler sans modifier les fichiers
-  --check-only       Alias de --check
-  --migration        Contrôler les secrets avant une reprise de données
-  --non-interactive  Préparer et importer sans poser de question
-  --help             Afficher cette aide sans Docker
+  --check, --check-only  Contrôler sans modifier les fichiers
+  --migration            Contrôler les secrets avant une reprise
+  --non-interactive      Préparer les secrets manquants sans question
+  --from-env             Importer les variables SECRET_* en mode file
+  --from-dir DOSSIER     Importer les fichiers de secrets existants
+  --manual               Saisir et confirmer les valeurs sans affichage
+  --secrets              Ouvrir le menu de gestion des secrets
+  --fresh                Générer les secrets d'un projet neuf
+  --import-laravel FILE  Préparer .env depuis une ancienne configuration
+  --help                 Afficher cette aide sans Docker
 
-1. CHOISIR LE PROFIL
+--fresh, --manual, --from-dir et --secrets exigent SECRET_MODE=file.
+--fresh exige un dossier de secrets neuf, OpenSSL et aucun volume cible
+existant ou invérifiable. Ne pas générer une nouvelle clé pour reprendre
+des données chiffrées avec une clé Laravel existante.
 
-   Un fichier explicitement fourni est toujours prioritaire.
+MODES DE SECRETS
+----------------
 
-   Sans fichier explicite :
-     - Production : /etc/jdgenest/site.prod.defaults, s'il existe.
-     - Développement : .env à la racine du projet.
+  SECRET_MODE=env   Valeurs SECRET_* dans la configuration privée.
+  SECRET_MODE=file  Fichiers individuels dans SECRET_DIR.
 
-   Le profil est déterminé par SITE_ENV ou APP_ENV.
+Le mode file est recommandé en production. Les secrets requis sont :
 
-     local, dev, development  : développement
-     production, prod         : production
+  app_key         SECRET_APP_KEY         Clé Laravel base64 de 32 octets
+  db_password     SECRET_DB_PASSWORD     Compte MariaDB de l'application
+  db_root         SECRET_DB_ROOT         Administrateur MariaDB
+  redis_password  SECRET_REDIS_PASSWORD  Mot de passe hexadécimal
+  mail_password   SECRET_MAIL_PASSWORD   SMTP si JDGENEST_MAIL_SECRET=1
 
-   Vérifier SITE_URL, RELEASE, SECRET_MODE et SECRET_DIR avant
-   de poursuivre l'installation.
+En mode file, chaque fichier contient uniquement sa valeur. L'import ne
+remplace pas les fichiers non vides. En mode env, SECRET_APP_KEY est requis.
 
-2. CHOISIR LE MODE DE STOCKAGE
+EXEMPLES
+--------
 
-   SECRET_MODE=env
+  jdgenest init --check
+  jdgenest init --from-env /etc/jdgenest/site.prod.defaults
+  jdgenest init --from-dir /chemin/secrets /etc/jdgenest/site.prod.defaults
+  jdgenest init --migration /etc/jdgenest/site.prod.defaults
 
-     Les secrets sont définis dans les variables SECRET_* du fichier
-     de configuration privé.
+Ne pas versionner les secrets ; limiter l'accès aux fichiers privés et
+sauvegarder les secrets séparément. init --check ne vérifie pas les accès
+effectifs aux volumes applicatifs ; les lanceurs effectuent des contrôles
+avec les images avant le démarrage.
 
-     Ce mode est adapté au développement local.
-
-     Ne jamais versionner un fichier contenant des secrets.
-
-   SECRET_MODE=file
-
-     Les secrets sont stockés dans des fichiers individuels,
-     dans le dossier indiqué par SECRET_DIR.
-
-     Ce mode est recommandé en production.
-
-     Exemple :
-
-       SECRET_MODE=file
-       SECRET_DIR=/etc/jdgenest/secrets
-
-   Les mêmes noms de secrets sont utilisés sous Windows et Linux.
-
-3. CHOISIR UNE MÉTHODE
-
-   Nouveau projet sans données :
-     Utiliser --fresh pour générer les secrets avec OpenSSL.
-     Le dossier de destination doit être inexistant.
-
-   Migration d'un site existant :
-     Récupérer la clé Laravel originale et les secrets nécessaires
-     à la reprise des services.
-
-     Ne pas remplacer la clé Laravel sans vérifier les conséquences
-     sur les données chiffrées, les cookies et les sessions.
-
-   Importation depuis un fichier de configuration :
-     Remplir les variables SECRET_* puis utiliser --from-env.
-
-     Utiliser des guillemets simples et une seule ligne par valeur.
-
-   Importation depuis une sauvegarde :
-     Utiliser --from-dir DOSSIER.
-
-   Saisie manuelle :
-     Utiliser --manual pour saisir les valeurs sans les afficher.
-
-4. SECRETS ATTENDUS
-
-   Fichier          Variable               Description
-   ----------------------------------------------------------------
-   app_key          SECRET_APP_KEY         Clé Laravel
-   db_password      SECRET_DB_PASSWORD     Compte MariaDB Laravel
-   db_root          SECRET_DB_ROOT         Administrateur MariaDB
-   redis_password   SECRET_REDIS_PASSWORD  Mot de passe Redis
-   mail_password    SECRET_MAIL_PASSWORD   Authentification SMTP
-
-   app_key :
-     Format Laravel standard : base64 suivi d'une clé de 32 octets.
-     Lors d'une migration, préserver la clé cryptographique originale.
-
-   db_password :
-     Mot de passe du compte MariaDB utilisé par Laravel.
-
-   db_root :
-     Mot de passe du compte administrateur MariaDB.
-
-   redis_password :
-     Mot de passe au format hexadécimal.
-
-   mail_password :
-     Requis lorsque JDGENEST_MAIL_SECRET=1.
-     La valeur doit être fournie par le fournisseur SMTP.
-     Aucun mot de passe SMTP ne peut être généré automatiquement.
-
-   En mode file, chaque fichier contient uniquement la valeur
-   du secret, sans nom de variable ni guillemets.
-
-5. SÉCURITÉ
-
-   Sous Linux :
-     - Dossier privé : permissions 700.
-     - Fichiers privés : permissions 600.
-     - Vérifier les droits de lecture nécessaires aux conteneurs.
-
-   Sous Windows :
-     - Restreindre les permissions au compte utilisateur concerné.
-     - Ne pas partager le dossier contenant les secrets.
-
-   Pour tous les environnements :
-     - Ne jamais versionner les secrets.
-     - Ne jamais afficher les secrets dans les journaux.
-     - Sauvegarder les secrets dans un emplacement sécurisé.
-     - Retirer les valeurs importées du fichier de configuration
-       lorsque SECRET_MODE=file.
-     - Ne pas écraser les secrets d'une installation existante.
-
-6. EXEMPLES
-
-   Développement local :
-
-     jdgenest init
-     jdgenest init --check
-
-   Production :
-
-     jdgenest init /etc/jdgenest/site.prod.defaults
-
-   Génération pour une nouvelle production :
-
-     jdgenest init --fresh /etc/jdgenest/site.prod.defaults
-
-   Gestion interactive des secrets :
-
-     jdgenest init --secrets /etc/jdgenest/site.prod.defaults
-
-   Importation depuis une sauvegarde :
-
-     jdgenest init --from-dir /chemin/sauvegarde
-
-   Vérification avant migration :
-
-     jdgenest init --migration /etc/jdgenest/site.prod.defaults
-
-7. INSTALLATION
-
-   Vérifier les secrets avant de démarrer les services :
-
-     jdgenest init --check
-
-   Installer et vérifier le projet :
-
-     jdgenest install
-     jdgenest status
-     jdgenest doctor
-
-   L'installation ne doit pas être confondue avec la migration
-   des données existantes.
-
-DOCUMENTATION
-
-   environnement/docs/secrets.md
-   environnement/docs/docker.md
+Voir docs/secrets.md, docs/commandes.md et docs/docker.md.

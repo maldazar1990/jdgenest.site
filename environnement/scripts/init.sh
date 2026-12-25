@@ -95,6 +95,9 @@ case $mode in
         readonly_mode=1
         ;;
 esac
+if (( readonly_mode )); then
+    echo 'Les permissions effectives des volumes ne sont pas vérifiées par init --check ; elles le seront avant le démarrage avec les images construites.' >&2
+fi
 
 # Sélection du fichier de configuration.
 if (( $# )); then

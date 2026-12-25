@@ -1,157 +1,64 @@
 # Commandes du projet
 
-[Installation](../README.md) · [Développement Laravel](development.md) · [Déploiement](deployment.md)
+[Installation](../README.md) · [Développement](development.md) · [Docker et permissions](docker.md) · [Déploiement](deployment.md)
 
 ## Choisir le lanceur
 
-Depuis la racine Git, utiliser PowerShell pour le profil Windows local et Bash pour le profil serveur. Les exemples avec `jdgenest` supposent la [fonction facultative du terminal](docker.md#secrets-docker).
+Depuis la racine, utiliser `.\jdgenest.ps1 ACTION` sous Windows ou `bash jdgenest.sh ACTION` sous Linux. Les exemples `jdgenest` supposent le lanceur installé. Sous Windows, le profil local utilise Docker Desktop ; certaines commandes exigent Git Bash.
 
-| Besoin | Windows local | Serveur Linux |
-|---|---|---|
-| Afficher l’aide | `.\jdgenest.ps1 help` | `bash jdgenest.sh help` |
-| Voir les services | `.\jdgenest.ps1 status` | `bash jdgenest.sh status /etc/jdgenest/site.defaults` |
-| Lister les commandes Artisan | `.\jdgenest.ps1 artisan list` | `bash jdgenest.sh artisan --env-file /etc/jdgenest/site.defaults list` |
+La configuration ordinaire est `.env` à la racine. Un fichier explicite sélectionne une configuration serveur. Pour `init`, si aucun fichier n'est fourni, `/etc/jdgenest/site.prod.defaults` est prioritaire s'il existe ; les autres commandes présentées ci-dessous utilisent `.env` par défaut.
 
-Sous Bash, omettre le fichier pour utiliser le `.env` racine. Sous PowerShell, un fichier explicite sélectionne le profil serveur.
+## Commandes courantes
 
-## Actions disponibles
+| Commande | Effet |
+|---|---|
+| `help`, `init --help` | Affiche l'aide générale ou l'aide des secrets. |
+| `init [OPTION] [FICHIER]` | Prépare la configuration et les secrets ; `--check` contrôle sans modification. Voir [secrets](secrets.md). |
+| `config` | Valide la configuration Compose. |
+| `build` | Construit les images locales sans démarrer les services. |
+| `install` | Prépare les images et démarre les services, sans migration automatique. |
+| `start`, `stop`, `restart` | Démarre sans construction, arrête les services et tâches, ou redémarre le site. |
+| `status`, `logs`, `doctor` | Affiche l'état, les 100 dernières lignes ou diagnostique les services actifs. |
+| `apply` | Applique la configuration sans reconstruire et actualise les tâches déjà actives. |
+| `worker`, `scheduler` | Démarre la tâche demandée ; `stop-worker` et `stop-scheduler` l'arrêtent. |
+| `artisan ...` | Exécute Artisan dans le conteneur actif. |
+| `permissions fix` | Propose une correction ciblée de répertoires des volumes après aperçu et confirmation. |
 
-| Action | Effet |
-| --- | --- |
-| `init` | Prépare `.env` et guide la création des [secrets Docker](secrets.md). |
-| `build` | Construit les images locales sans démarrer de service. |
-| `config` | Vérifie la configuration Compose. |
-| `doctor` | Vérifie les prérequis, secrets et connexions Laravel, MariaDB, Redis et Nginx des services actifs. |
-| `apply` | Applique les paramètres Compose sans reconstruire les images, y compris les tâches déjà actives. |
-| `migrate-legacy` | Prépare une sauvegarde depuis un export SQL et les répertoires existants puis restaure dans un projet neuf. |
-| `install` | Valide la configuration, construit ou récupère les images, puis démarre les services. |
-| `update` | Actualise les images du site et les tâches actives avec le cache local ou les images GHCR. |
-| `update --check` | Récupère les références Git et affiche les différences sans fusion ni activation. |
-| `update --full` | Force une reconstruction locale complète sans cache de couches. |
-| `update --assets` | Force la reconstruction de l’étape Vite et pnpm. |
-| `update --composer` | Force la reconstruction de l’étape des dépendances PHP. |
-| `rollback --confirm-compatible` | Réactive les images précédentes après confirmation de compatibilité avec les données. |
-| `backup [--db\|--files\|--all] DOSSIER` | Archive les composants sélectionnés dans un nouveau dossier privé. |
-| `restore [--db\|--files\|--all] DOSSIER` | Vérifie les archives sélectionnées et les restaure dans un nouveau projet Docker isolé. |
-| `start` | Démarre le site et ses dépendances à partir des images existantes, sans construction. |
-| `stop` | Arrête tous les services, y compris worker et scheduler. |
-| `restart` | Redémarre le site et le serveur web. |
-| `status` | Affiche les services communs et les profils asynchrones. |
-| `logs` | Affiche les 100 dernières lignes des services. |
-| `worker`, `scheduler` | Démarre la tâche choisie. |
-| `stop-worker`, `stop-scheduler` | Arrête la tâche choisie. |
+`init`, `install`, `start` et `apply` peuvent préparer des secrets manquants. `init --check` ne teste pas les permissions effectives des volumes. `install`, `start` et `apply` effectuent les contrôles des accès PHP et Nginx avant de démarrer ; ils peuvent créer des volumes nommés manquants. `doctor` interroge les services actifs. `stop` arrête aussi les tâches ; `start` ne les relance pas.
 
-`jdgenest init --check FICHIER` vérifie un fichier serveur existant sans créer de `.env`. Sous Windows, utiliser PowerShell pour la dev avec clé DPAPI ; Git Bash utilise le profil serveur.
-
-Utiliser `jdgenest update [OPTION] [FICHIER]` sur une branche suivie, propre et compatible avec une avance rapide. Vérifier les migrations séparément. Voir [les prérequis de sauvegarde, GHCR et retour arrière](deployment.md#mise-à-jour-des-images).
-
-## Éviter une erreur de cible
-
-- **Contrôler** — `init --check` examine les fichiers requis. `config` valide Compose. `status` affiche les services et `doctor` interroge les services actifs. Ces commandes ne lancent aucune migration.
-- **Préparer** — `init` peut créer la configuration et les secrets. `start`, `install` et `apply` peuvent aussi importer des secrets absents. Sous Windows, utiliser le compte qui a protégé la clé DPAPI.
-- **Administrer** — `stop` arrête aussi les tâches de fond. `start` ne les relance pas. Avant d’activer `worker` ou `scheduler`, identifier les processus existants. Le [planificateur](../code/app/Console/Kernel.php) programme notamment `app:delete-post` chaque semaine.
-- **Diagnostiquer** — Les journaux peuvent contenir des informations privées. Les consulter uniquement dans un contexte autorisé et masquer toute donnée sensible avant partage.
+La correction `permissions fix` exige un conteneur site existant et l'arrêt des conteneurs utilisant les volumes. Elle cible les montages de ce conteneur, qui peuvent différer du `.env` modifié depuis sa création. Elle ne couvre ni les montages hôte, ni les volumes non attribuables au projet, ni le code, `bootstrap/cache` ou les fichiers descendants. Elle peut refuser un volume restauré sous un autre projet. Voir les [conditions et effets précis](docker.md#utilisateurs-et-permissions) avant de l'utiliser.
 
 ## Fichier serveur explicite
 
-Pour `init`, `status`, `install` et `update`, placer le fichier en dernier. Pour Artisan, la sauvegarde et la restauration, utiliser `--env-file` avant les arguments. Voici les formes à adapter selon la tâche. Les opérations de sauvegarde et de restauration sont indépendantes.
+Pour `init`, `config`, `status`, `doctor`, `install`, `start` ou `update`, placer le fichier en dernier. Pour Artisan, `permissions fix`, `backup`, `restore` et `migrate-legacy`, utiliser `--env-file` avant les autres arguments.
 
-| Tâche | Exemple Bash depuis la racine |
-|---|---|
-| Vérifier les secrets | `bash jdgenest.sh init --check /etc/jdgenest/site.defaults` |
-| Contrôler les services | `bash jdgenest.sh doctor /etc/jdgenest/site.defaults` |
-| Consulter les migrations | `bash jdgenest.sh artisan --env-file /etc/jdgenest/site.defaults migrate:status` |
-| Créer une sauvegarde complète | `bash jdgenest.sh backup --env-file /etc/jdgenest/site.defaults --all /chemin/nouveau-dossier` |
-| Tester une archive dans un projet isolé | `bash jdgenest.sh restore --env-file /etc/jdgenest/site.defaults /chemin/archive` |
+```bash
+jdgenest init --check /etc/jdgenest/site.defaults
+jdgenest doctor /etc/jdgenest/site.defaults
+jdgenest artisan --env-file /etc/jdgenest/site.defaults migrate:status
+jdgenest permissions fix --env-file /etc/jdgenest/site.defaults
+jdgenest backup --env-file /etc/jdgenest/site.defaults --all /chemin/nouveau-dossier
+jdgenest restore --env-file /etc/jdgenest/site.defaults --all /chemin/archive
+```
 
-Consulter les [conditions de sauvegarde et de restauration](docker.md#sauvegarde-et-retour-arrière) avant d’utiliser ces deux dernières commandes.
+## Mise à jour et retour arrière
 
-## Commandes métier Artisan
+`update --check` contacte le dépôt distant et compare les révisions sans déployer. `update` exige une branche suivie, propre et compatible avec une avance rapide. Les options `--full`, `--assets` et `--composer` ciblent la construction locale. `rollback --confirm-compatible` réactive les images précédentes sans restaurer les données : vérifier d'abord leur compatibilité avec la base. Voir [déploiement](deployment.md#mise-à-jour-des-images).
 
-Les signatures sont définies dans `code/app/Console/Commands/`. Consulter
-`jdgenest artisan help NOM` avant de les utiliser.
+## Emplacement des données du site
 
-- `app:caching-page` réchauffe des pages et caches.
-- `app:convert-image` traite les images non migrées.
-- `app:normalize-image` normalise des images et relations.
-- `app:delete-post` supprime les articles ciblés par son implémentation.
-- `app:ban {ip}` et `app:unban {ip}` modifient les blocages.
-- `app:send-site-map` concerne l'envoi du sitemap.
-- `inspire` est défini dans `code/routes/console.php`.
+Les volumes nommés Docker restent utilisés par défaut. Les paires `DATABASE_MOUNT_TYPE` / `DATABASE_MOUNT_SOURCE`, `STORAGE_MOUNT_TYPE` / `STORAGE_MOUNT_SOURCE` et `IMAGES_MOUNT_TYPE` / `IMAGES_MOUNT_SOURCE` sélectionnent facultativement des répertoires hôte existants avec le type `bind`. Changer la configuration ne copie aucune donnée.
 
-Ces commandes peuvent modifier les données, les médias ou contacter des
-services externes. Vérifier leur code, les autorisations et la cible avant
-exécution. Les horaires automatiques sont dans `code/app/Console/Kernel.php`.
+Sous Linux, les binds exigent `JDGENEST_DATA_MOUNT`, `JDGENEST_DATA_UUID` et `JDGENEST_RESTART_POLICY=no`. Le lanceur vérifie le point de montage et son UUID avant les actions concernées. Docker direct et les anciens conteneurs peuvent contourner cette garde ; après redémarrage de l'hôte, relancer le site et ses tâches après montage. Sous Windows, la présence du dossier ne prouve pas l'identité du lecteur. Les données propres au moteur Docker restent à leur emplacement.
 
-## Tests et sauvegardes
+## Disque de sauvegarde Linux
 
-### Emplacement des données du site
+`backup [--db|--files|--all] DOSSIER` crée un nouveau dossier privé. `restore` vérifie les archives et restaure dans un projet isolé ; il ne réalise pas la bascule. Une fenêtre sans écriture garantit la cohérence entre base et fichiers ; les secrets sont sauvegardés séparément. Pour protéger un disque d'archives Linux, définir ensemble `JDGENEST_BACKUP_MOUNT` et `JDGENEST_BACKUP_UUID` ; le dossier parent doit exister sur ce montage. Ce contrôle est distinct de celui des données.
 
-Par défaut, les volumes nommés existants restent utilisés. Pour choisir des
-répertoires hôte existants, configurer dans `.env` les paires
-`DATABASE_MOUNT_TYPE=bind` / `DATABASE_MOUNT_SOURCE`,
-`STORAGE_MOUNT_TYPE=bind` / `STORAGE_MOUNT_SOURCE` et
-`IMAGES_MOUNT_TYPE=bind` / `IMAGES_MOUNT_SOURCE`. Chaque source doit être un
-chemin absolu vers un dossier déjà créé sur la machine du moteur Docker. Sous
-Windows, utiliser des chemins absolus Windows accessibles à Docker Desktop.
-Les trois paires peuvent être configurées indépendamment. Utiliser des dossiers
-distincts pour éviter de mélanger base et fichiers.
+Avant une migration, vérifier une restauration isolée et les droits de la copie ; conserver les anciens volumes jusqu'à validation. Après reprise des écritures, un retour aux anciens volumes sans récupération des nouvelles données les perdrait. Voir [sauvegarde et retour arrière](docker.md#sauvegarde-et-retour-arrière).
 
-Pour un disque Linux, définir aussi `JDGENEST_DATA_MOUNT` avec le point de
-montage exact et `JDGENEST_DATA_UUID` avec l'UUID du système de fichiers. Tous
-les chemins bind doivent être sur ce montage. Le lanceur Bash vérifie le disque
-avant les opérations de démarrage et refuse les valeurs non littérales. Définir
-`JDGENEST_RESTART_POLICY=no` pour empêcher les conteneurs recréés de redémarrer
-avant ce contrôle. Après redémarrage de l'hôte, lancer `jdgenest start` après
-montage du disque ; worker et scheduler doivent aussi être relancés si utilisés.
-Un redémarrage automatique sécurisé demande une unité système spécifique qui
-exécute ce lanceur après montage ; elle n'est pas installée par le projet.
+## Artisan et tests
 
-Les conteneurs déjà créés conservent leur ancienne politique tant qu'ils ne
-sont pas recréés. Les commandes Docker directes contournent la validation du
-lanceur. La présence d'un dossier Windows ne vérifie pas l'identité du disque.
-Un démontage ou une panne après démarrage n'est pas couvert par cette garde.
-Les données et journaux propres au moteur Docker ne sont pas déplacés par ces
-paramètres ; les autres applications Docker ne sont pas modifiées.
+Consulter `jdgenest artisan help NOM` et les sources dans `code/app/Console/Commands/` avant toute commande métier. Elles peuvent modifier des données ou contacter des services externes ; le planificateur est défini dans `code/app/Console/Kernel.php`.
 
-Changer ces variables ne migre aucune donnée. Avant une bascule, arrêter les
-écritures, sauvegarder et vérifier une restauration isolée, puis préparer et
-copier les données vers les nouveaux dossiers avec une procédure adaptée à la
-base arrêtée. Vérifier droits, propriétaire et contenu avant activation. Garder
-les anciens volumes intacts ; pour revenir en arrière, arrêter le site et
-réactiver sa configuration précédente. Ne pas basculer sans validation des
-données copiées et de leur cohérence.
-
-### Disque de sauvegarde Linux
-
-Pour refuser une sauvegarde ou une restauration lorsque le disque attendu est
-absent, définir `JDGENEST_BACKUP_MOUNT` et `JDGENEST_BACKUP_UUID` ensemble dans
-le fichier de configuration. Le premier désigne le point de montage exact, le
-second l'UUID du système de fichiers (`findmnt -no UUID --mountpoint CHEMIN`).
-Le dossier parent de l'archive doit déjà exister sous ce point de montage.
-Le contrôle compare le montage effectif et son UUID avant toute création ; il
-exige Linux et `findmnt`. Sans ces paramètres, le comportement antérieur reste
-inchangé. Sous Windows, ne pas définir ces paramètres : ce contrôle n'y est
-pas disponible. Les variables d'environnement du processus sont prioritaires.
-
-Les volumes nommés `database`, `images` et `storage` sont stockés par le moteur
-Docker : déplacer le dépôt ne déplace pas les données. Avant toute migration,
-arrêter les écritures, conserver les secrets séparément, créer une sauvegarde et
-vérifier une restauration isolée. Préparer une nouvelle installation sur le
-disque cible, restaurer et valider les données avant la bascule ; garder la
-source intacte pour revenir à l'ancienne configuration et aux anciens volumes.
-La restauration fournie crée des volumes isolés : elle ne réalise pas à elle
-seule la bascule. Ne pas déplacer le répertoire global Docker sans tenir compte
-des autres applications, notamment Immich et Vaultwarden.
-
-Ce contrôle concerne uniquement les archives : il ne vérifie pas les volumes
-Docker au démarrage, ni les redémarrages automatiques du moteur. Un montage
-système absent peut encore rendre le démarrage dangereux ; une dépendance
-systemd adaptée et vérifiée sur l'hôte reste nécessaire avant utilisation d'un
-disque externe pour les données Docker.
-
-Les commandes de tests synthétiques figurent dans [tests](testing.md) et le
-[guide Docker](docker.md). Le script historique
-`code/tests/isolated.ps1` doit encore être vérifié depuis le déplacement du
-dépôt. Les commandes Bash de sauvegarde et de restauration isolée ainsi que
-leurs limites figurent dans le [guide Docker](docker.md).
+Les tests synthétiques et leurs limites sont décrits dans [tests](testing.md). Les journaux peuvent contenir des informations privées ; ne pas les partager sans examen.

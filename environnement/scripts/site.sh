@@ -134,6 +134,11 @@ esac
 composer_tool() {
     "${compose[@]}" run --rm --no-deps -T composer "$@"
 }
+permission_preflight() {
+    # Runs with the service's user and mounts, without touching existing files.
+    "${compose[@]}" run --rm -T --no-deps --pull never --entrypoint sh site /usr/local/bin/check-site-permissions
+    "${compose[@]}" run --rm -T --no-deps --pull never --entrypoint sh web /docker-entrypoint.d/40-check-permissions.sh
+}
 
 case "$action" in
     config)
@@ -144,6 +149,7 @@ case "$action" in
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
         "${compose[@]}" ps
         "${compose[@]}" exec -T site sh /usr/local/bin/site-start php /srv/site/health.php
+        "${compose[@]}" exec -T web sh /docker-entrypoint.d/40-check-permissions.sh
         "${compose[@]}" exec -T web wget -qO /dev/null http://127.0.0.1:8080/fpm-ping
         if [[ $mode == dev ]]; then
             "${compose[@]}" exec -T node node --version
@@ -156,6 +162,7 @@ case "$action" in
     apply)
         bash "$root/environnement/scripts/init.sh" --non-interactive "$settings"
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
+        permission_preflight
         running="$("${compose[@]}" "${async[@]}" --profile worker --profile scheduler ps --status running --services)"
         "${compose[@]}" up -d --wait --no-build "${site_services[@]}"
         for service in worker scheduler; do
@@ -178,11 +185,13 @@ case "$action" in
         else
             "${compose[@]}" build "${site_build_services[@]}"
         fi
+        permission_preflight
         "${compose[@]}" up -d --wait --no-build "${site_services[@]}"
         printf '%s\n' 'Installation des services terminée.' 'Aucune migration de base de données n’a été exécutée.'
         ;;
     start)
         bash "$root/environnement/scripts/init.sh" --non-interactive "$settings"
+        permission_preflight
         "${compose[@]}" up -d --wait --no-build "${site_services[@]}"
         ;;
     update|rollback)

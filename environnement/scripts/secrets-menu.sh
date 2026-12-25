@@ -12,7 +12,6 @@ inspect_secrets() {
     local profile=serveur
     if (( windows )); then profile='développement Windows'; fi
     printf '\nProjet %s | %s | %s | Docker et Compose disponibles\nDossier : %s\n' "$project" "$profile" "$OSTYPE" "$secret_dir"
-    if (( windows )); then printf 'Clé Windows : %s/app_key.dpapi\n' "$key_dir"; fi
     for name in "${files[@]}"; do
         path="$secret_dir/$name"
         if [[ $name == app_key.dpapi ]]; then path="$key_dir/$name"; fi

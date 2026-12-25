@@ -152,6 +152,12 @@ try {
         docker @compose run --rm --no-deps -T composer @args
         if ($LASTEXITCODE) { throw "Composer a échoué (code $LASTEXITCODE)." }
     }
+    function Test-SitePermissions {
+        docker @compose run --rm -T --no-deps --pull never --entrypoint sh site /usr/local/bin/check-site-permissions
+        if ($LASTEXITCODE) { throw 'Permissions Laravel insuffisantes ou image à reconstruire.' }
+        docker @compose run --rm -T --no-deps --pull never --entrypoint sh web /docker-entrypoint.d/40-check-permissions.sh
+        if ($LASTEXITCODE) { throw 'Permissions Nginx insuffisantes ou image à reconstruire.' }
+    }
     switch ($Action) {
         'config' { docker @compose --profile worker --profile scheduler config --quiet }
         { $_ -in 'doctor','apply' } {
@@ -168,6 +174,8 @@ try {
                 if ($LASTEXITCODE) { throw 'Statut Docker indisponible.' }
                 docker @compose exec -T site sh /usr/local/bin/site-start php /srv/site/health.php
                 if ($LASTEXITCODE) { throw 'Contrôle Laravel, MariaDB ou Redis échoué.' }
+                docker @compose exec -T web sh /docker-entrypoint.d/40-check-permissions.sh
+                if ($LASTEXITCODE) { throw 'Permissions de lecture Nginx insuffisantes.' }
                 docker @compose exec -T web wget -qO /dev/null http://127.0.0.1:8080/fpm-ping
                 if ($LASTEXITCODE) { throw 'Contrôle Nginx échoué.' }
                 if ($profile -eq 'dev') {
@@ -181,6 +189,7 @@ try {
                 }
                 Write-Output 'Laravel, PHP-FPM, MariaDB, Redis et Nginx répondent.' 
             } else {
+                Test-SitePermissions
                 $running = @(docker @compose --profile worker --profile scheduler ps --status running --services)
                 if ($LASTEXITCODE) { throw 'Services indisponibles.' }
                 if ($isLocal) { & "$PSScriptRoot\demarrer.ps1" }
@@ -216,6 +225,7 @@ try {
             if ($LASTEXITCODE) { throw 'Configuration Compose invalide.' }
             docker @compose build @buildServices
             if ($LASTEXITCODE) { throw 'Construction des images impossible.' }
+            Test-SitePermissions
             if ($isLocal) { & "$PSScriptRoot\demarrer.ps1" }
             else { docker @compose up -d --wait --no-build site web }
             if ($LASTEXITCODE) { throw 'Démarrage des services impossible.' }
@@ -226,6 +236,7 @@ try {
             if ($isLocal) { & "$PSScriptRoot\init.ps1" }
             else { & "$PSScriptRoot\init.ps1" $settings }
             if ($LASTEXITCODE) { throw 'Invalid prerequisites.' }
+            Test-SitePermissions
             if ($isLocal) { & "$PSScriptRoot\demarrer.ps1" }
             else { docker @compose up -d --wait --no-build site web }
             if ($LASTEXITCODE) { throw 'Démarrage des services impossible.' }

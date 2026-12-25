@@ -8,6 +8,15 @@ if [[ $# -eq 0 ]]; then
     exec bash "$root/environnement/scripts/site.sh" help
 fi
 
+if [[ ${1:-} == permissions ]]; then
+    [[ ${2:-} == fix ]] || { echo 'Usage : jdgenest permissions fix [--env-file FICHIER]' >&2; exit 64; }
+    shift 2
+    settings="$root/.env"
+    if [[ ${1:-} == --env-file && $# -eq 2 ]]; then settings=$2; shift 2; fi
+    [[ $# -eq 0 ]] || { echo 'Usage : jdgenest permissions fix [--env-file FICHIER]' >&2; exit 64; }
+    exec bash "$root/environnement/scripts/permissions.sh" "$settings"
+fi
+
 # Migration de l'ancienne installation
 if [[ ${1:-} == migrate-legacy ]]; then
     shift

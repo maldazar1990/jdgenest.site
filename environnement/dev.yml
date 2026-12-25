@@ -41,6 +41,7 @@ services:
       target: node-dev
 
     init: true
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
     working_dir: /src
     environment:
       NODE_ENV: development
@@ -55,6 +56,12 @@ services:
       - sh
       - -ec
       - |
+        for dir in /src /src/public /src/node_modules /pnpm/store; do
+          if [ ! -d "$$dir" ] || [ ! -w "$$dir" ] || [ ! -x "$$dir" ]; then
+            echo "Node: écriture et traversée requises pour UID:GID $$(id -u):$$(id -g) : $$dir" >&2
+            exit 1
+          fi
+        done
         rm -f public/hot
         pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store
         exec pnpm dev --host 0.0.0.0 --strictPort
@@ -72,12 +79,13 @@ services:
       target: composer-dev
 
     profiles: ["tools"]
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
     working_dir: /srv/site
-    entrypoint: ["composer"]
+    entrypoint: ["sh", "/usr/local/bin/composer-start"]
     command: ["--version"]
     environment:
       COMPOSER_CACHE_DIR: /tmp/composer-cache
-      COMPOSER_ALLOW_SUPERUSER: "1"
+      COMPOSER_HOME: /tmp/composer-cache/home
     volumes:
       - ./code:/srv/site
       - composer_vendor:/srv/site/vendor

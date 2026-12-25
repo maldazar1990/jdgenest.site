@@ -1,6 +1,6 @@
 # Déploiement, sauvegarde et restauration
 
-La publication des images et leur activation sur le serveur sont séparées. Les paramètres d'exemple sont dans `environnement/config/production.example` et les services communs dans [docker-compose.yml](../docker-compose.yml). Valider leur configuration sans afficher de secrets avec les instructions du [guide opérationnel](docker.md).
+La publication des images et leur activation sur le serveur sont séparées. Les paramètres d'exemple figurent dans [production.example](../environnement/config/production.example), les services dans [docker-compose.yml](../docker-compose.yml). Valider la configuration sans afficher de secrets avec le [guide Docker](docker.md).
 
 Avant une intervention autorisée, sauvegarder ensemble MariaDB, les images et le stockage, préserver la clé Laravel correspondante et tester la restauration sur une instance isolée. Les sauvegardes doivent rester privées et être vérifiées. La compatibilité de l'export logique, des déclencheurs, des routines et des événements doit être confirmée à la source. Les migrations et une éventuelle bascule exigent une revue distincte.
 
@@ -12,6 +12,8 @@ nécessaire pour leur cohérence. La restauration accepte seulement les archives
 fiables du projet et crée des volumes séparés sans les supprimer.
 
 Pour revenir en arrière, restaurer une sauvegarde cohérente dans des volumes distincts et vérifier les images applicatives et le schéma associés. Les services existants et le tunnel de production doivent être inventoriés avant tout changement. Ne pas employer `down -v` ni `migrate:fresh` sur des données persistantes.
+
+Pour placer les données sur un disque dédié, renseigner les chemins et les paramètres de montage expliqués dans [commandes](commandes.md#emplacement-des-données-du-site). Un changement de configuration ne copie aucune donnée. Après la bascule, l'ancienne copie ne contient pas les nouvelles écritures ; préserver et vérifier une sauvegarde avant le retour arrière.
 
 ## Mise à jour des images
 
@@ -47,6 +49,6 @@ Après un succès, pour réactiver la paire précédente, vérifier d’abord la
 
 Sans `JDGENEST_GHCR`, `update` utilise Buildx et le cache Docker. Les variantes `--assets` et `--composer` forcent respectivement l’étape `assets` ou `deps` avec `--no-cache-filter`. Les deux images finales sont produites ensemble pour garder les ressources cohérentes. Les autres étapes dont les sources ont changé peuvent aussi être reconstruites. `--full` actualise les images de base et ignore le cache des couches. Les caches de téléchargement restent utilisables. Ces trois options sont refusées en mode GHCR.
 
-En développement Windows sans fichier serveur, PowerShell conserve le profil local et DPAPI. La branche avance avant la construction locale et les répertoires montés suivent le poste. Le retour arrière concerne uniquement les images. La sauvegarde automatique et la reprise sur échec décrites plus haut concernent le lanceur serveur.
+En développement Windows sans fichier serveur, PowerShell utilise le profil local. La branche avance avant la construction locale et les répertoires montés suivent le poste. Le retour arrière concerne uniquement les images. La sauvegarde automatique et la reprise sur échec décrites plus haut concernent le lanceur serveur.
 
 Test de l’orchestration avec Git et Docker simulés depuis la racine : `bash environnement/scripts/test-release.sh`.

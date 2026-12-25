@@ -11,6 +11,8 @@ RUN npm install -g pnpm@12.30.1
 FROM node-base AS node-dev
 
 ENV NODE_ENV=development
+RUN mkdir -p /src/node_modules /pnpm/store \
+    && chown node:node /src/node_modules /pnpm/store
 EXPOSE 5173
 
 CMD ["pnpm", "dev", "--host", "0.0.0.0", "--strictPort"]
@@ -64,6 +66,10 @@ FROM extensions AS composer-dev
 
 COPY --from=composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646 \
     /usr/bin/composer /usr/local/bin/composer
+COPY environnement/scripts/composer-start.sh /usr/local/bin/composer-start
+
+RUN mkdir -p /srv/site/vendor /tmp/composer-cache \
+    && chown 1000:1000 /srv/site/vendor /tmp/composer-cache
 
 # Composer dependencies
 FROM composer-dev AS deps
@@ -146,6 +152,7 @@ RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
 COPY environnement/scripts/worker.sh /usr/local/bin/queue-worker
 COPY environnement/scripts/health.php /srv/site/health.php
 COPY environnement/scripts/start.sh /usr/local/bin/site-start
+COPY environnement/scripts/check-site-permissions.sh /usr/local/bin/check-site-permissions
 
 USER www-data
 
@@ -159,3 +166,4 @@ FROM nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c0
 
 COPY environnement/config/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=deps /srv/site/public /srv/site/public
+COPY --chmod=755 environnement/scripts/check-web-permissions.sh /docker-entrypoint.d/40-check-permissions.sh
