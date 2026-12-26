@@ -32,8 +32,7 @@
                 <div class="textcontent">
                     {!! trim($post->post) !!}
                 </div>
-		<script src="https://platform.linkedin.com/in.js" type="text/javascript">lang: fr_CA</script>
-                <script type="IN/Share" data-url="{{url()->current()}}"></script>
+                <a href="https://www.linkedin.com/sharing/share-offsite/?url={{ urlencode(url()->current()) }}" target="_blank" rel="noopener noreferrer">Partager sur LinkedIn</a>
                 <div class="mt-5 mb-5">
                     <h3>Section commentaires</h3>
                     <div class="row  d-flex justify-content-center">

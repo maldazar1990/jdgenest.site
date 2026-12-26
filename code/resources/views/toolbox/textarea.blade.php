@@ -13,7 +13,7 @@ if(old($inputName)){
 } else {
     if ( isset($model)){
         if ( isset($model->{$inputName}) ){
-            $value = addslashes($model->{$inputName});
+            $value = $model->{$inputName};
         } else {
             $value = "";
         }
@@ -32,7 +32,7 @@ if (!isset($inputFieldName)){
 @endphp
 <div class="relative mb-5">
     <script>
-        const valpost = `{!! $value !!}`;
+        const valpost = {{ Illuminate\Support\Js::from($value) }};
     </script>
 
     <label for="quill-editor" class="control-label @error($inputName) is-invalid @enderror  ">{{$inputFieldName}}</label>

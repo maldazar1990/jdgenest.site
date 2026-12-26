@@ -42,6 +42,12 @@ jobs:
             --mount "type=bind,source=$smoke,target=/srv/site/.isolated-test,readonly" \
             "$SITE_IMAGE" tests/smoke.php
           docker run --rm --pull never --network none --entrypoint nginx "$WEB_IMAGE" -t
+          docker run --rm --pull never --network none --entrypoint sh "$WEB_IMAGE" -ec '
+            nginx
+            headers=$(printf "GET /build/manifest.json HTTP/1.0\r\nHost: jdgenest.site\r\n\r\n" | nc 127.0.0.1 8080)
+            printf "%s\n" "$headers" | grep -q "404 Not Found"
+            printf "%s\n" "$headers" | grep -qi "Content-Security-Policy: base-uri .self.; object-src .none.; frame-ancestors .none.; form-action .self.; upgrade-insecure-requests"
+          '
           for image in "$SITE_IMAGE" "$WEB_IMAGE"; do
             docker run --rm --pull never --network none --entrypoint sh "$image" \
               -ec 'test -s /srv/site/public/build/manifest.json && cat /srv/site/public/build/manifest.json' \

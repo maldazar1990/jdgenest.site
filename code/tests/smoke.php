@@ -44,6 +44,12 @@ $user->addRole('admin');
 $kernel = app(Illuminate\Contracts\Http\Kernel::class);
 $guest = $kernel->handle(Illuminate\Http\Request::create('/admin/tags/create'));
 checkResult($guest->isRedirect(route('admin_login')), 'redirection visiteur');
+$hostileArticle = '</script><script>alert(`unsafe`)</script>';
+$editor = view('toolbox.textarea', [
+    'inputName' => 'post', 'inputFieldName' => 'Article',
+    'model' => (object) ['post' => $hostileArticle],
+])->render();
+checkResult(!str_contains($editor, $hostileArticle) && str_contains($editor, '\\u003C'), 'valeur de l’éditeur échappée dans le script');
 auth()->login($user);
 checkResult($user->hasRole('admin'), 'rôles');
 
