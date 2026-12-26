@@ -183,7 +183,7 @@ try {
                     if ($LASTEXITCODE) { throw 'Node indisponible.' }
                     docker @compose exec -T node pnpm --version
                     if ($LASTEXITCODE) { throw 'pnpm indisponible.' }
-                    docker @compose exec -T node node -e "fetch('http://127.0.0.1:5173/@vite/client').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+                    docker @compose exec -T node node -e "fetch('http://127.0.0.1:5173/@vite/client').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
                     if ($LASTEXITCODE) { throw 'Vite indisponible.' }
                     Invoke-ComposerTool --version
                 }

@@ -154,7 +154,7 @@ case "$action" in
         if [[ $mode == dev ]]; then
             "${compose[@]}" exec -T node node --version
             "${compose[@]}" exec -T node pnpm --version
-            "${compose[@]}" exec -T node node -e "fetch('http://127.0.0.1:5173/@vite/client').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+            "${compose[@]}" exec -T node node -e "fetch('http://127.0.0.1:5173/@vite/client').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
             composer_tool --version
         fi
         echo 'Laravel, PHP-FPM, MariaDB, Redis et Nginx répondent.' 
