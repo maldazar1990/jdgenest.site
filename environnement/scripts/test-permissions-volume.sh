@@ -17,9 +17,10 @@ docker run --rm --network none --read-only --security-opt no-new-privileges --ca
     before=$(stat -c "%u:%g %a" /target/storage/app/existing)
     sh /tmp/permissions-volume.sh preview >/dev/null
     sh /tmp/permissions-volume.sh fix >/dev/null
-    first=$(stat -c "%u:%g %a" /target/storage /target/storage/app /target/images)
+    first=$(stat -c "%u:%g %a %z" /target/storage /target/storage/app /target/images)
+    sh /tmp/permissions-volume.sh preview | grep -q "aucun changement"
     sh /tmp/permissions-volume.sh fix >/dev/null
-    [ "$first" = "$(stat -c "%u:%g %a" /target/storage /target/storage/app /target/images)" ]
+    [ "$first" = "$(stat -c "%u:%g %a %z" /target/storage /target/storage/app /target/images)" ]
     [ "$before" = "$(stat -c "%u:%g %a" /target/storage/app/existing)" ]
     [ "$(stat -c "%u:%g" /target/storage/app)" = 33:33 ]
     chmod 1755 /target/storage
@@ -27,6 +28,13 @@ docker run --rm --network none --read-only --security-opt no-new-privileges --ca
       echo "Bits spéciaux incorrectement acceptés." >&2; exit 1
     fi
     chmod 0755 /target/storage
+    chmod 0772 /target/images
+    chown 0:0 /target/storage
+    if sh /tmp/permissions-volume.sh fix >/dev/null 2>&1; then
+      echo "Mode 777 incorrectement accepté." >&2; exit 1
+    fi
+    [ "$(stat -c "%u:%g" /target/storage)" = 0:0 ]
+    chmod 0755 /target/images
     rmdir /target/storage/framework/views
     ln -s /target/images /target/storage/framework/views
     chown 0:0 /target/storage

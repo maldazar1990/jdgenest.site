@@ -3,9 +3,13 @@ command = "docker"
 args = [
     "exec",
     "-i",
+    "--user",
+    "www-data",
     "-w",
     "/srv/site",
     "jdgenest-dev-site-1",
+    "sh",
+    "/usr/local/bin/site-start",
     "php",
     "artisan",
     "boost:mcp"

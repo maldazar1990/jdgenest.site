@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# Synthetic CLI tests: no Docker daemon, application secrets or real data.
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+fixture=$(mktemp -d)
+trap 'rm -rf -- "$fixture"' EXIT
+project="$fixture/project with spaces"
+mkdir -p "$project/environnement/scripts" "$fixture/bin"
+mkdir -p "$project/environnement/docs"
+cp "$root/jdgenest.sh" "$project/jdgenest.sh"
+cp -R "$root/environnement/scripts/." "$project/environnement/scripts/"
+cp "$root/environnement/docs/aide.txt" "$root/environnement/docs/aide-dev.txt" "$project/environnement/docs/"
+cp "$root/docker-compose.yml" "$project/docker-compose.yml"
+cp "$root/environnement/"*.yml "$project/environnement/"
+cat > "$fixture/bin/docker" <<'DOCKER'
+#!/usr/bin/env bash
+set -euo pipefail
+hash=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+if [[ ${1:-} == inspect ]]; then
+    if [[ ${MOCK_BADHASH:-0} == 1 ]]; then printf '%064d\n' 0; else printf '%s\n' "$hash"; fi
+    exit 0
+fi
+case " $* " in
+    *' config --hash site '*) printf 'site %s\n' "$hash"; exit 0 ;;
+    *' ps -q site '*) printf '%064d\n' 1; exit 0 ;;
+esac
+printf '%s\0' "$@" > "$MOCK_ARGS"
+printf '%s\n' "${JDGENEST_ENV:-}|${SITE_ENV:-}|${APP_ENV:-}" > "$MOCK_ENV"
+printf 'sortie synthétique\n'
+if [[ ${MOCK_READ_STDIN:-0} == 1 ]]; then
+    IFS= read -r input || true
+    printf 'entrée=%s\n' "$input"
+fi
+printf 'erreur synthétique\n' >&2
+exit "${MOCK_STATUS:-0}"
+DOCKER
+chmod +x "$fixture/bin/docker"
+export PATH="$fixture/bin:$PATH"
+export MOCK_ARGS="$fixture/args" MOCK_ENV="$fixture/env"
+unset JDGENEST_ENV_FILE
+
+assert_contains() {
+    local expected=$1 item
+    for item in "${actual[@]}"; do [[ $item != "$expected" ]] || return 0; done
+    printf 'Argument absent : %s\n' "$expected" >&2
+    exit 1
+}
+
+assert_artisan_args() {
+    local i start=-1
+    for ((i=0; i<${#actual[@]}; i++)); do
+        if [[ ${actual[i]} == artisan && $i -ge 2 && ${actual[i-1]} == php ]]; then start=$((i+1)); break; fi
+    done
+    (( start >= 0 && ${#actual[@]} - start == $# )) || { echo 'Commande Artisan ou nombre d’arguments invalide.' >&2; exit 1; }
+    for ((i=0; i<$#; i++)); do
+        [[ ${actual[start+i]} == "${expected[i]}" ]] || { echo "Argument Artisan $i incorrect." >&2; exit 1; }
+    done
+}
+
+printf 'SITE_ENV=local\nSECRET_MODE=env\nSTACK_NAME=synthetic\n' > "$project/.env"
+export MOCK_STATUS=37 JDGENEST_MAIL_SECRET=0
+expected=(route:list '--path=espace et "guillemets"' '' '--format=json' '--' '-x')
+set +e
+bash "$project/jdgenest.sh" artisan "${expected[@]}" > "$fixture/stdout" 2> "$fixture/stderr"
+status=$?
+set -e
+[[ $status == 37 ]] || { echo 'Code de sortie Artisan non conservé.' >&2; exit 1; }
+[[ $(cat "$fixture/stdout") == 'sortie synthétique' ]] || { echo 'Sortie standard altérée.' >&2; exit 1; }
+[[ $(cat "$fixture/stderr") == 'erreur synthétique' ]] || { echo 'Sortie d’erreur altérée.' >&2; exit 1; }
+[[ $(cat "$MOCK_ENV") == 'dev|local|local' ]] || { echo 'Profil DEV incorrect.' >&2; exit 1; }
+mapfile -d '' -t actual < "$MOCK_ARGS"
+assert_contains "$project/docker-compose.yml"
+assert_contains "$project/environnement/dev.yml"
+assert_contains "$project/environnement/secrets-env.yml"
+assert_contains "$project/.env"
+assert_contains '-T'
+assert_contains '--user'
+assert_contains 'www-data'
+assert_contains '--workdir'
+assert_contains '/srv/site'
+assert_contains site
+assert_contains /usr/local/bin/site-start
+assert_artisan_args "${expected[@]}"
+
+# Redirected stdin is passed through instead of being swallowed by the wrapper.
+export MOCK_STATUS=0 MOCK_READ_STDIN=1
+printf 'donnée synthétique\n' | bash "$project/jdgenest.sh" artisan list > "$fixture/stdout" 2> "$fixture/stderr"
+grep -Fxq 'entrée=donnée synthétique' "$fixture/stdout" || { echo 'Entrée standard perdue.' >&2; exit 1; }
+unset MOCK_READ_STDIN
+
+# Explicit production configuration, file secrets, SMTP and unchanged arguments.
+settings="$fixture/config with spaces"
+printf 'SITE_ENV=production\nSECRET_MODE=file\nSTACK_NAME=synthetic\n' > "$settings"
+export MOCK_STATUS=0 JDGENEST_MAIL_SECRET=1
+expected=(migrate:status '--database=synthetic connection' '--no-interaction')
+bash "$project/jdgenest.sh" artisan --env-file "$settings" "${expected[@]}" > "$fixture/stdout" 2> "$fixture/stderr"
+[[ $(cat "$MOCK_ENV") == 'prod|production|production' ]] || { echo 'Profil PROD incorrect.' >&2; exit 1; }
+mapfile -d '' -t actual < "$MOCK_ARGS"
+assert_contains "$settings"
+assert_contains "$project/environnement/prod.yml"
+assert_contains "$project/environnement/secrets-file.yml"
+assert_contains "$project/environnement/config/mail-secret-file.yml"
+assert_contains '-T'
+assert_artisan_args "${expected[@]}"
+
+# A malformed profile must fail before invoking Docker.
+printf 'SITE_ENV=local\nAPP_ENV=production\nSECRET_MODE=env\n' > "$settings"
+rm -f -- "$MOCK_ARGS"
+set +e
+bash "$project/jdgenest.sh" artisan --env-file "$settings" list > "$fixture/stdout" 2> "$fixture/stderr"
+status=$?
+set -e
+[[ $status == 64 && ! -e $MOCK_ARGS ]] || { echo 'Profil contradictoire non rejeté.' >&2; exit 1; }
+
+printf 'SITE_ENV=local\nSECRET_MODE=env\n' > "$settings"
+rm -f -- "$MOCK_ARGS"
+if MOCK_BADHASH=1 bash "$project/jdgenest.sh" artisan --env-file "$settings" list > "$fixture/stdout" 2> "$fixture/stderr"; then echo 'Configuration divergente acceptée.' >&2; exit 1; fi
+[[ ! -e $MOCK_ARGS ]] || { echo 'Artisan exécuté malgré une configuration divergente.' >&2; exit 1; }
+
+# Dynamic help and development tool commands use the selected profile.
+printf 'SITE_ENV=local\nSECRET_MODE=env\n' > "$settings"
+bash "$project/jdgenest.sh" help "$settings" > "$fixture/help"
+grep -q 'node start' "$fixture/help"
+grep -q 'composer version' "$fixture/help"
+export MOCK_STATUS=0 JDGENEST_MAIL_SECRET=0
+bash "$project/jdgenest.sh" node debug "$settings" > "$fixture/stdout" 2> "$fixture/stderr"
+mapfile -d '' -t actual < "$MOCK_ARGS"
+assert_contains node
+assert_contains --service-ports
+[[ ${actual[-1]} == *'Node-permission-insuffisante'* && ${actual[-1]} == *'--debug'* ]] || { echo 'Node debug incomplet.' >&2; exit 1; }
+bash "$project/jdgenest.sh" composer version "$settings" > "$fixture/stdout" 2> "$fixture/stderr"
+mapfile -d '' -t actual < "$MOCK_ARGS"
+assert_contains composer
+assert_contains --version
+printf 'SITE_ENV=production\nSECRET_MODE=file\n' > "$settings"
+bash "$project/jdgenest.sh" help "$settings" > "$fixture/help"
+if grep -q 'node start' "$fixture/help"; then echo 'Aide DEV affichée en production.' >&2; exit 1; fi
+if bash "$project/jdgenest.sh" node version "$settings" > "$fixture/stdout" 2> "$fixture/stderr"; then echo 'Node accepté en production.' >&2; exit 1; fi
+
+# util-linux script allocates a pseudo-terminal even when the parent is piped.
+if command -v script >/dev/null 2>&1 && script --version 2>/dev/null | grep -qi util-linux; then
+    export MOCK_STATUS=0 JDGENEST_MAIL_SECRET=0
+    printf -v command 'bash %q artisan list' "$project/jdgenest.sh"
+    script -q -e -c "$command" /dev/null < /dev/null > "$fixture/tty-output"
+    mapfile -d '' -t actual < "$MOCK_ARGS"
+    for item in "${actual[@]}"; do [[ $item != '-T' ]] || { echo 'TTY interactif désactivé.' >&2; exit 1; }; done
+    echo 'TTY interactif vérifié.'
+else
+    echo 'TTY interactif non vérifié : util-linux script indisponible.'
+fi
+echo 'Artisan Bash : tests synthétiques réussis.'

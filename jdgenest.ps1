@@ -2,6 +2,29 @@ param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Arguments)
 $ErrorActionPreference = 'Stop'
 if ($null -eq $Arguments -or $Arguments.Count -eq 0) { $Arguments = @('help') }
 if ($Arguments.Count -eq 1 -and $Arguments[0] -in '--help','-h') { $Arguments = @('help') }
+# The session default is equivalent to an explicit configuration. Never replace
+# a file explicitly supplied to the command.
+$defaultConfig = [Environment]::GetEnvironmentVariable('JDGENEST_ENV_FILE', 'Process')
+if (-not [string]::IsNullOrEmpty($defaultConfig)) {
+    $action = $Arguments[0]
+    if ($action -in 'artisan','backup','restore' -and ($Arguments.Count -lt 2 -or $Arguments[1] -ne '--env-file')) {
+        $Arguments = @($action, '--env-file', $defaultConfig) + @($Arguments | Select-Object -Skip 1)
+    } elseif ($action -eq 'permissions' -and $Arguments.Count -eq 2 -and $Arguments[1] -eq 'fix') {
+        $Arguments += @('--env-file', $defaultConfig)
+    } elseif ($action -eq 'migrate-legacy' -and $Arguments.Count -eq 5 -and $Arguments[1] -ne '--env-file') {
+        $Arguments = @($action, '--env-file', $defaultConfig) + @($Arguments | Select-Object -Skip 1)
+    } elseif ($action -eq 'init') {
+        if ($Arguments.Count -eq 1 -or
+            ($Arguments.Count -eq 2 -and $Arguments[1] -in '--fresh','--migration','--check','--check-only','--secrets','--manual','--from-env','--non-interactive') -or
+            ($Arguments.Count -eq 3 -and $Arguments[1] -eq '--from-dir')) { $Arguments += $defaultConfig }
+    } elseif ($action -in 'update','rollback') {
+        if ($Arguments.Count -eq 1 -or ($Arguments.Count -eq 2 -and $Arguments[1].StartsWith('--'))) { $Arguments += $defaultConfig }
+    } elseif ($action -in 'node','composer') {
+        if ($Arguments.Count -eq 2) { $Arguments += $defaultConfig }
+    } elseif ($Arguments.Count -eq 1) {
+        $Arguments += $defaultConfig
+    }
+}
 if ($Arguments[0] -eq 'permissions') {
     if ($Arguments.Count -lt 2 -or $Arguments[1] -ne 'fix') { throw 'Usage : jdgenest permissions fix [--env-file FICHIER]' }
     $settings = Join-Path $PSScriptRoot '.env'
@@ -68,21 +91,13 @@ if ($Arguments[0] -in 'backup','restore') {
 }
 if ($Arguments.Count -gt 0 -and $Arguments[0] -eq 'artisan') {
     $artisanArgs = @($Arguments | Select-Object -Skip 1)
-    $compose = @('compose','--project-directory',$PSScriptRoot)
+    $config = $null
     if ($artisanArgs.Count -gt 0 -and $artisanArgs[0] -eq '--env-file') {
         if ($artisanArgs.Count -lt 2) { Write-Error 'Usage : jdgenest artisan --env-file FICHIER [arguments Artisan]'; exit 64 }
         $config = (Resolve-Path -LiteralPath $artisanArgs[1] -ErrorAction Stop).Path
         $artisanArgs = @($artisanArgs | Select-Object -Skip 2)
-        $compose += @('--env-file',$config,'-f',(Join-Path $PSScriptRoot 'docker-compose.yml'))
-    } else {
-        $compose += @('--env-file',(Join-Path $PSScriptRoot 'environnement/config/dev.defaults'))
-        $envFile = Join-Path $PSScriptRoot '.env'
-        if (Test-Path -LiteralPath $envFile -PathType Leaf) { $compose += @('--env-file',$envFile) }
-        $compose += @('-p','jdgenest-dev','-f',(Join-Path $PSScriptRoot 'docker-compose.yml'),'-f',(Join-Path $PSScriptRoot 'environnement/dev.yml'))
     }
-    $compose += 'exec'
-    if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { $compose += '-T' }
-    & docker @compose site sh /usr/local/bin/site-start php artisan @artisanArgs
+    & (Join-Path $PSScriptRoot 'environnement/scripts/artisan.ps1') -Config $config -ArtisanArguments $artisanArgs
     exit $LASTEXITCODE
 }
 if ($Arguments[0] -eq 'init') {

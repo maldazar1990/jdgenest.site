@@ -8,6 +8,30 @@ Depuis la racine, utiliser `.\jdgenest.ps1 ACTION` sous Windows ou `bash jdgenes
 
 La configuration ordinaire est `.env` à la racine. Un fichier explicite sélectionne une configuration serveur. Pour `init`, si aucun fichier n'est fourni, `/etc/jdgenest/site.prod.defaults` est prioritaire s'il existe ; les autres commandes présentées ci-dessous utilisent `.env` par défaut.
 
+Pour réutiliser un fichier existant pendant une session, définir la variable
+de l'environnement du terminal avant d'appeler le lanceur :
+
+```powershell
+$env:JDGENEST_ENV_FILE = 'D:\chemin\site.defaults'
+.\jdgenest.ps1 artisan migrate:status
+Remove-Item Env:JDGENEST_ENV_FILE  # revenir au comportement par défaut
+```
+
+```bash
+export JDGENEST_ENV_FILE=/chemin/site.defaults
+bash jdgenest.sh status
+unset JDGENEST_ENV_FILE
+```
+
+La variable est lue par le lanceur, pas dans le fichier `.env`. Un fichier
+fourni explicitement reste prioritaire ; les opérations nécessitant une
+configuration refusent un fichier sélectionné absent. Elle s'applique aux actions, à Artisan, aux sauvegardes,
+à la restauration et à l'initialisation, sauf `init --help` et
+`init --import-laravel` dont l'argument est un fichier source. Sous PowerShell,
+la variable sélectionne le même profil serveur qu'un fichier explicite : elle
+peut cibler un autre projet que la dev Windows. Vérifier la cible avant toute
+commande qui modifie des services ou des données.
+
 ## Commandes courantes
 
 | Commande | Effet |
@@ -58,6 +82,12 @@ Sous Linux, les binds exigent `JDGENEST_DATA_MOUNT`, `JDGENEST_DATA_UUID` et `JD
 Avant une migration, vérifier une restauration isolée et les droits de la copie ; conserver les anciens volumes jusqu'à validation. Après reprise des écritures, un retour aux anciens volumes sans récupération des nouvelles données les perdrait. Voir [sauvegarde et retour arrière](docker.md#sauvegarde-et-retour-arrière).
 
 ## Artisan et tests
+
+`jdgenest artisan [--env-file FICHIER] [ARGUMENTS...]` exécute Artisan dans le service `site` actif, sous `www-data`. Le fichier explicite doit précéder les arguments Artisan. Le lanceur sélectionne les mêmes profils Compose et secrets que le service, vérifie l'empreinte de configuration du conteneur, puis utilise `site-start` pour contrôler les accès et charger les secrets déjà montés. Si la configuration sélectionnée diffère du conteneur actif, l'exécution est refusée : vérifier la cible avant de l'appliquer. Modifier `.env` ne modifie pas un conteneur existant.
+
+Les arguments, les flux et le code de sortie sont transmis ; un terminal interactif est utilisé si l'entrée et la sortie sont des terminaux. Sous PowerShell Windows, les arguments sont transportés encodés puis transmis à PHP dans le conteneur ; cet encodage n'est pas un chiffrement. Ne pas placer de secret dans les arguments. Les limites de longueur du système et la disponibilité de `pcntl_exec` dans l'image PHP s'appliquent.
+
+Le lanceur ne vide ni ne crée automatiquement les caches. En DEV, un cache de configuration peut masquer des changements du `.env` ou du code monté ; les vues compilées utilisent `bootstrap/cache/views`. En PROD, `config:cache` peut enregistrer des valeurs sensibles dans `bootstrap/cache/config.php`. Les caches de configuration, routes et vues de l'image sont perdus à la recréation du conteneur ; `cache:clear` peut aussi vider le cache partagé configuré, notamment Redis. Choisir chaque commande explicitement après vérification de la cible ; aucune migration n'est lancée automatiquement.
 
 Consulter `jdgenest artisan help NOM` et les sources dans `code/app/Console/Commands/` avant toute commande métier. Elles peuvent modifier des données ou contacter des services externes ; le planificateur est défini dans `code/app/Console/Kernel.php`.
 

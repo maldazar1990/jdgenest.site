@@ -154,9 +154,9 @@ try {
     }
     function Test-SitePermissions {
         docker @compose run --rm -T --no-deps --pull never --entrypoint sh site /usr/local/bin/check-site-permissions
-        if ($LASTEXITCODE) { throw 'Permissions Laravel insuffisantes ou image à reconstruire.' }
+        if ($LASTEXITCODE) { throw 'Contrôle du site impossible : consulter les erreurs Docker ou les permissions affichées ci-dessus.' }
         docker @compose run --rm -T --no-deps --pull never --entrypoint sh web /docker-entrypoint.d/40-check-permissions.sh
-        if ($LASTEXITCODE) { throw 'Permissions Nginx insuffisantes ou image à reconstruire.' }
+        if ($LASTEXITCODE) { throw 'Contrôle du serveur web impossible : consulter les erreurs Docker ou les permissions affichées ci-dessus.' }
     }
     switch ($Action) {
         'config' { docker @compose --profile worker --profile scheduler config --quiet }
@@ -370,7 +370,7 @@ try {
             docker @compose stop node
             if ($LASTEXITCODE) { throw 'Arrêt de Vite impossible.' }
             Write-Host 'Vite en mode debug (Ctrl+C pour quitter, puis node start pour revenir au mode normal).'
-            docker @compose run --rm --service-ports --no-deps node sh -ec 'rm -f public/hot; pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store; exec pnpm dev --host 0.0.0.0 --strictPort --debug'
+            docker @compose run --rm --service-ports --no-deps node sh -ec 'for dir in /src /src/public /src/node_modules /pnpm/store; do [ -d $dir ] && [ -w $dir ] && [ -x $dir ] || { echo Node-permission-insuffisante:$dir >&2; exit 1; }; done; rm -f public/hot; pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store; exec pnpm dev --host 0.0.0.0 --strictPort --debug'
         }
         'node-status' { docker @compose ps -a node }
         'node-rebuild' { docker @compose up -d --build --force-recreate --wait node }

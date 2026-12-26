@@ -26,7 +26,7 @@ Privilégier les [commandes du projet](docs/commandes.md) via `jdgenest`. Si la 
 
 Consulter [développement](docs/development.md) pour les changements courants, [sécurité](docs/security.md) pour les accès, [données](docs/database.md) pour le schéma et [déploiement](docs/deployment.md) pour les opérations. Ne pas charger tout l'index par défaut.
 
-Pour les opérations Docker et les volumes du projet, consulter la compétence locale [docker-project](.agents/skills/docker-project/SKILL.md). Choisir seulement les autres compétences pertinentes et déléguer lorsque leur valeur le justifie.
+Pour les opérations Docker et les volumes, consulter [docker-project](.agents/skills/docker-project/SKILL.md). Pour les commandes Node, npm, Composer et Artisan, consulter [project-tool-commands](.agents/skills/project-tool-commands/SKILL.md). Choisir seulement les autres compétences pertinentes et déléguer lorsque leur valeur le justifie.
 
 ## Laravel Boost et intelligence artificielle
 

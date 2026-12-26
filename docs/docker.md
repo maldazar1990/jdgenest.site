@@ -25,11 +25,13 @@ Docker Desktop en mode Linux est requis :
 .\jdgenest.ps1 status
 ```
 
-Après modification du Dockerfile ou des fichiers intégrés aux images, utiliser `build`, puis `start` sur la cible de développement autorisée. Le code PHP et les fichiers publics montés pour PHP et Nginx sont en lecture seule ; Node et Composer montent le code en écriture pour leurs tâches de développement. Voir [développement](development.md).
+Après modification du Dockerfile ou des fichiers intégrés aux images, utiliser `build`, puis `start` sur la cible de développement autorisée. Le code PHP et les fichiers publics montés pour PHP et Nginx sont en lecture seule ; Node et Composer montent le code en écriture pour leurs tâches de développement. Conserver `code/public/images/.gitkeep` dans Git garantit la présence du point de montage des images ; les images elles-mêmes restent ignorées. Voir [développement](development.md).
 
 ## Services et données
 
 Les versions sont définies par les images et verrous du dépôt. MariaDB, Redis et PHP communiquent sur le réseau Docker interne ; Nginx expose le port configuré sur la boucle locale. Par défaut, les volumes nommés conservent la base, `storage` et les images. Le cache Redis est volatil ; les verrous du scheduler utilisent MariaDB après application de la migration correspondante.
+
+Dans les conteneurs Laravel, la connexion MariaDB utilise `mysql`, `db:3306` et Redis utilise `redis:6379`. Ces adresses internes sont fixes : les anciennes variables `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `REDIS_HOST` et `REDIS_PORT` du fichier `.env` sont ignorées par Compose.
 
 Les variables `DATABASE_MOUNT_TYPE`/`DATABASE_MOUNT_SOURCE`, `STORAGE_MOUNT_TYPE`/`STORAGE_MOUNT_SOURCE` et `IMAGES_MOUNT_TYPE`/`IMAGES_MOUNT_SOURCE` permettent de choisir des répertoires hôte existants. Pour un montage Linux, renseigner également `JDGENEST_DATA_MOUNT`, `JDGENEST_DATA_UUID` et `JDGENEST_RESTART_POLICY=no` ; consulter les [conditions et limites](commandes.md#emplacement-des-données-du-site). La garde UUID est réservée à Linux. Le Bash 3.2 fourni par macOS ne prend pas en charge toutes les fonctionnalités utilisées par les scripts. Sans ces paires, les volumes Docker existants restent utilisés. Modifier ces paramètres ne copie pas les données.
 
@@ -46,7 +48,7 @@ jdgenest permissions fix
 jdgenest permissions fix --env-file /chemin/configuration
 ```
 
-Le conteneur `site` doit exister ; les utilisateurs de ces volumes doivent être arrêtés. La commande examine les **montages du conteneur existant**, qui peuvent différer du `.env` modifié depuis sa création. Elle vérifie les labels et le partage, affiche les changements et demande `OUI`. Elle refuse notamment les bind mounts, les volumes externes ou non attribuables au projet, les liens et les bits spéciaux. Elle change uniquement les répertoires listés, sans récursion, vers 33:33 avec les droits utilisateur requis ; la racine des images reçoit aussi `o+rx`. Elle ne corrige ni les fichiers descendants, ni le code, ni MariaDB, ni les caches Node/Composer. Les volumes restaurés sous un autre projet peuvent être refusés. Git Bash est requis sous Windows ; la traduction des ACL Windows n'est pas garantie.
+Le conteneur `site` doit exister ; les utilisateurs de ces volumes doivent être arrêtés. La commande examine les **montages du conteneur existant**, qui peuvent différer du `.env` modifié depuis sa création. Elle vérifie les labels et le partage, affiche les changements et demande `OUI`. Elle refuse notamment les bind mounts, les volumes externes ou non attribuables au projet, les liens, les bits spéciaux et une correction qui produirait le mode 777. Elle change uniquement les répertoires listés, sans récursion, vers 33:33 avec les droits utilisateur requis ; la racine des images reçoit aussi `o+rx`. Les répertoires déjà conformes ne sont pas modifiés. Elle ne corrige ni les fichiers descendants, ni le code, ni MariaDB, ni les caches Node/Composer. Les volumes restaurés sous un autre projet peuvent être refusés. Git Bash est requis sous Windows ; la traduction des ACL Windows n'est pas garantie.
 
 Les propriétaires existants ne sont jamais corrigés automatiquement au démarrage. En cas d'échec, examiner le dossier et ses ACL avant une intervention ciblée. Une erreur pendant `permissions fix` peut laisser une correction partielle ; un nouvel essai est idempotent. Toute modification de production nécessite l'autorisation prévue.
 

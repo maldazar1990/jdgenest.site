@@ -239,7 +239,7 @@ case "$action" in
     node-debug)
         "${compose[@]}" stop node
         printf '%s\n' 'Vite en mode debug (Ctrl+C pour quitter, puis node start pour revenir au mode normal).' >&2
-        "${compose[@]}" run --rm --service-ports --no-deps node sh -ec 'rm -f public/hot; pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store; exec pnpm dev --host 0.0.0.0 --strictPort --debug'
+        "${compose[@]}" run --rm --service-ports --no-deps node sh -ec 'for dir in /src /src/public /src/node_modules /pnpm/store; do [ -d $dir ] && [ -w $dir ] && [ -x $dir ] || { echo Node-permission-insuffisante:$dir >&2; exit 1; }; done; rm -f public/hot; pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store; exec pnpm dev --host 0.0.0.0 --strictPort --debug'
         ;;
     node-status)
         "${compose[@]}" ps -a node

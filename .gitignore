@@ -93,6 +93,9 @@ identifier.sqlite
 /code/storage/
 /code/public/images/
 /code/vendor/
+!/code/public/images/
+/code/public/images/*
+!/code/public/images/.gitkeep
 !environnement/async.yml
 !environnement/async-dev.yml
 !environnement/config/mail-secret.yml

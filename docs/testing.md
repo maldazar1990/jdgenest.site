@@ -20,6 +20,29 @@ tests `test-permissions-command.sh` simulent Docker ;
 temporaires dans un conteneur. Ces tests ne valident pas les volumes réels,
 les ACL Windows ni un hôte Linux ARM64.
 
+`node environnement/scripts/test-public-mount.cjs [IMAGE]` vérifie avec Docker
+les montages imbriqués sur des dossiers temporaires et un volume anonyme ;
+l'image par défaut est `jdgenest-site:dev`.
+
+`node environnement/scripts/test-docs-hook.cjs` teste les hooks documentaires
+Codex dans un dépôt Git temporaire, sans utiliser les données du projet.
+
+Pour les lanceurs Artisan : `bash environnement/scripts/test-artisan.sh` et
+`powershell -NoProfile -ExecutionPolicy Bypass -File environnement/scripts/test-artisan.ps1`
+simulent Docker. Avec un terminal interactif, ajouter `-InteractiveProbe` au
+test PowerShell. Le test `test-artisan-integration.ps1` utilise une image site
+déjà construite et un projet Docker éphémère sans volumes persistants ni accès
+réseau ; ses secrets, ses données et son script Artisan sont synthétiques. Il
+vérifie les arguments, les flux, le code de sortie et le refus d'une
+configuration divergente. Il ne valide pas les services de développement ou
+de production existants. La commande `node environnement/scripts/test-boost-mcp.cjs IMAGE_DEV`
+teste l'initialisation et la découverte MCP avec SQLite en mémoire,
+des secrets synthétiques et le réseau désactivé.
+
+Les tests `environnement/scripts/test-env-file.sh` et `test-env-file.ps1`
+vérifient la priorité de `JDGENEST_ENV_FILE` avec des configurations et des
+lanceurs simulés, sans accéder aux données du site.
+
 Les tests synthétiques `code/tests/scheduler-lock.php` et
 `code/tests/worker-repeat.php` exigent le projet isolé prévu par leurs gardes.
 Ils ne doivent pas être lancés sur la base de développement. Une restauration

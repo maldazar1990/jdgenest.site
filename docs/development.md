@@ -43,7 +43,7 @@ Pour tester du code local non commité, utiliser `build` puis `start`. La comman
 
 ## Utiliser Artisan
 
-Le lanceur initialise l’environnement et la clé du conteneur actif. Depuis la racine du dépôt, choisir la commande adaptée.
+Le lanceur vérifie la configuration et les permissions du conteneur actif, puis charge les secrets déjà montés. Il n'actualise pas les variables d'un conteneur après une modification de `.env` et ne modifie aucun cache automatiquement. Depuis la racine du dépôt, choisir la commande adaptée.
 
 ```powershell
 .\jdgenest.ps1 artisan --version

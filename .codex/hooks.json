@@ -1,0 +1,40 @@
+{
+  "description": "Vérifier la documentation après les changements du projet.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"require(require('path').join(require('child_process').execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8'}).trim(),'.codex/hooks/docs-sync.cjs'))\"",
+            "timeout": 15,
+            "statusMessage": "Repérage des changements documentables"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"require(require('path').join(require('child_process').execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8'}).trim(),'.codex/hooks/docs-sync.cjs'))\"",
+            "timeout": 15,
+            "statusMessage": "Vérification de la documentation"
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"require(require('path').join(require('child_process').execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8'}).trim(),'.codex/hooks/docs-sync.cjs'))\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

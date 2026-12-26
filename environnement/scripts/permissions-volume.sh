@@ -28,11 +28,25 @@ for path in $paths; do
     case "$mode" in
         [0-7][0-7][0-7][0-7]*) printf 'Bits spéciaux détectés : %s ; correction refusée.\n' "$path" >&2; exit 1 ;;
     esac
+    numeric=$((0$mode))
+    required=448 # u+rwx
+    [ "$path" != /target/images ] || required=$((required | 5)) # o+rx
+    if [ $((numeric | required)) -eq 511 ]; then
+        printf 'La correction conduirait à 777 : %s ; correction refusée.\n' "$path" >&2
+        exit 1
+    fi
 done
 
 for path in $paths; do
     current=$(stat -c '%u:%g mode=%a' "$path")
-    if [ "$path" = /target/images ]; then
+    owner=$(stat -c '%u:%g' "$path")
+    mode=$(stat -c '%a' "$path")
+    numeric=$((0$mode))
+    required=448
+    [ "$path" != /target/images ] || required=$((required | 5))
+    if [ "$owner" = 33:33 ] && [ $((numeric & required)) -eq "$required" ]; then
+        printf '%s : %s -> déjà conforme, aucun changement\n' "$path" "$current"
+    elif [ "$path" = /target/images ]; then
         printf '%s : %s -> propriétaire 33:33, ajouter u+rwx,o+rx\n' "$path" "$current"
     else
         printf '%s : %s -> propriétaire 33:33, ajouter u+rwx\n' "$path" "$current"
@@ -40,7 +54,14 @@ for path in $paths; do
 done
 if [ "$action" = fix ]; then
     for path in $paths; do
-        chown 33:33 "$path"
-        if [ "$path" = /target/images ]; then chmod u+rwx,o+rx "$path"; else chmod u+rwx "$path"; fi
+        owner=$(stat -c '%u:%g' "$path")
+        mode=$(stat -c '%a' "$path")
+        numeric=$((0$mode))
+        required=448
+        [ "$path" != /target/images ] || required=$((required | 5))
+        [ "$owner" = 33:33 ] || chown 33:33 "$path"
+        if [ $((numeric & required)) -ne "$required" ]; then
+            if [ "$path" = /target/images ]; then chmod u+rwx,o+rx "$path"; else chmod u+rwx "$path"; fi
+        fi
     done
 fi

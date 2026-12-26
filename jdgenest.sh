@@ -5,7 +5,28 @@ set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 if [[ $# -eq 0 ]]; then
-    exec bash "$root/environnement/scripts/site.sh" help
+    set -- help
+fi
+
+# A session default is equivalent to an explicit file; explicit arguments win.
+if [[ -n ${JDGENEST_ENV_FILE:-} ]]; then
+    case "$1" in
+        artisan|backup|restore)
+            if [[ ${2:-} != --env-file ]]; then set -- "$1" --env-file "$JDGENEST_ENV_FILE" "${@:2}"; fi ;;
+        permissions)
+            if [[ $# -eq 2 && $2 == fix ]]; then set -- "$@" --env-file "$JDGENEST_ENV_FILE"; fi ;;
+        migrate-legacy)
+            if [[ $# -eq 5 && ${2:-} != --env-file ]]; then set -- "$1" --env-file "$JDGENEST_ENV_FILE" "${@:2}"; fi ;;
+        init)
+            if [[ $# -eq 1 ]] ||
+               { [[ $# -eq 2 ]] && [[ $2 == --fresh || $2 == --migration || $2 == --check || $2 == --check-only || $2 == --secrets || $2 == --manual || $2 == --from-env || $2 == --non-interactive ]]; } ||
+               { [[ $# -eq 3 && $2 == --from-dir ]]; }; then set -- "$@" "$JDGENEST_ENV_FILE"; fi ;;
+        update|rollback)
+            if [[ $# -eq 1 ]] || [[ $# -eq 2 && $2 == --* ]]; then set -- "$@" "$JDGENEST_ENV_FILE"; fi ;;
+        node|composer)
+            if [[ $# -eq 2 ]]; then set -- "$@" "$JDGENEST_ENV_FILE"; fi ;;
+        *) if [[ $# -eq 1 ]]; then set -- "$@" "$JDGENEST_ENV_FILE"; fi ;;
+    esac
 fi
 
 if [[ ${1:-} == permissions ]]; then
@@ -163,13 +184,20 @@ if [[ ${1:-} == artisan ]]; then
         )
     fi
 
+    # Do not run against a stale container after changing the selected config.
+    hash_line=$("${compose[@]}" config --hash site)
+    [[ $hash_line =~ ^site[[:space:]]([a-f0-9]{64})$ ]] || { echo 'Empreinte Compose du site illisible.' >&2; exit 1; }
+    expected_hash=${BASH_REMATCH[1]}
+    container_id=$("${compose[@]}" ps -q site)
+    [[ $container_id =~ ^[a-f0-9]{12,64}$ ]] || { echo 'Un conteneur site actif unique est requis.' >&2; exit 1; }
+    actual_hash=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.config-hash"}}' "$container_id")
+    [[ $actual_hash == "$expected_hash" ]] || { echo 'La configuration du site actif diffère du fichier sélectionné. Vérifier la cible et appliquer la configuration avant Artisan.' >&2; exit 1; }
+
     # Terminal interactif ou automatisation
     tty_args=()
     [[ -t 0 && -t 1 ]] || tty_args=(-T)
 
-    printf 'Environnement : %s\n' "$mode" >&2
-
-    exec "${compose[@]}" exec "${tty_args[@]}" site \
+    exec "${compose[@]}" exec "${tty_args[@]}" --user www-data --workdir /srv/site site \
         sh /usr/local/bin/site-start php artisan "$@"
 fi
 

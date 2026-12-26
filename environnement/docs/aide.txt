@@ -29,6 +29,9 @@ CONFIGURATION ET DIAGNOSTIC
 La configuration ordinaire est .env à la racine. Un fichier serveur
 explicite peut être fourni en dernier pour init, config ou status.
 Pour permissions fix, utiliser --env-file FICHIER.
+La variable de session JDGENEST_ENV_FILE sélectionne un fichier existant
+par défaut ; un argument explicite reste prioritaire. Sous PowerShell,
+elle sélectionne le profil serveur comme un fichier explicite.
 
 init --check ne vérifie pas les permissions effectives des volumes.
 permissions fix inspecte le conteneur site existant : ses montages
@@ -60,6 +63,9 @@ SERVICES ET MISE À JOUR
 L'installation n'exécute pas les migrations. Le rollback ne restaure
 pas les données : vérifier la compatibilité avec la base actuelle.
 start ne relance pas automatiquement worker et scheduler après stop.
+Artisan accepte --env-file FICHIER avant ses arguments. Le service site
+actif doit correspondre à la configuration ; aucun cache n'est modifié
+automatiquement. Ne pas passer de secret dans les arguments.
 
 DONNÉES ET SAUVEGARDES
 ---------------------
