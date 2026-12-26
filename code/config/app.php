@@ -268,5 +268,6 @@ return [
     "rule_image"=>"mimes:jpeg,png,jpg,webp,avif|max:4096|dimensions:min_width=480,max_width=1280,min_height=320,max_height=720",
     "maxblog"=>6,
     "host"=>env("APP_HOST"),
+    'vite_hot_file' => env('VITE_HOT_FILE'),
 
 ];

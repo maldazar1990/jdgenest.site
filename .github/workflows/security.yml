@@ -1,0 +1,105 @@
+﻿name: Contrôles de sécurité
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+  schedule:
+    - cron: '21 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Auditer Composer
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --network bridge \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/code,target=/app,readonly" \
+            --workdir /app --env COMPOSER_HOME=/tmp/composer \
+            composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646 \
+            audit --locked --format=json --no-interaction > composer-audit.json || status=$?
+          echo "Composer audit : ${status:-0} (voir rapport ; des vulnérabilités ne bloquent pas la publication)."
+          jq -e . composer-audit.json >/dev/null
+      - name: Auditer pnpm
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --network bridge \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/code,target=/app,readonly" \
+            --workdir /app node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 \
+            sh -ec 'npm install -g pnpm@12.30.1 >/dev/null && pnpm audit --json' > pnpm-audit.json || status=$?
+          echo "pnpm audit : ${status:-0} (voir rapport ; des vulnérabilités ne bloquent pas la publication)."
+          jq -e . pnpm-audit.json >/dev/null
+      - name: Contrôler dépendances et configuration
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig
+          format: json
+          output: source-security.json
+          exit-code: '0'
+          version: v0.77.0
+          cache: 'false'
+      - name: Conserver les rapports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: source-security
+          path: |
+            composer-audit.json
+            pnpm-audit.json
+            source-security.json
+          if-no-files-found: error
+
+  published-images:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [site, web]
+        arch: [amd64, arm64]
+    steps:
+      - name: Télécharger la variante publiée
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET: ${{ matrix.target }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          trap 'docker logout ghcr.io' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-$TARGET:$GITHUB_SHA-$ARCH"
+          docker pull --platform "linux/$ARCH" "$image"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Analyser la variante
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          format: json
+          output: image-security.json
+          exit-code: '0'
+          version: v0.77.0
+          cache: 'false'
+      - name: Conserver le rapport
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: image-security-${{ matrix.target }}-${{ matrix.arch }}
+          path: image-security.json
+          if-no-files-found: error

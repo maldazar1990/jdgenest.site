@@ -44,6 +44,10 @@ try {
     } else {
         $compose += @('--env-file',$settings,'-f',(Join-Path $root 'docker-compose.yml'),'-f',(Join-Path $root "environnement/$profile.yml"))
     }
+    if ($env:JDGENEST_DEV_VENDOR -eq '1') {
+        if ($profile -ne 'dev') { throw 'JDGENEST_DEV_VENDOR est réservé au développement.' }
+        $compose += @('-f',(Join-Path $root 'environnement/dev-vendor.yml'))
+    }
     $secretMode = & "$PSScriptRoot/secret-mode.ps1" $settings
     $compose += @('-f',(Join-Path $root "environnement/secrets-$secretMode.yml"))
     if ($env:JDGENEST_MAIL_SECRET -eq '1') { $compose += @('-f',(Join-Path $root "environnement/config/mail-secret-$secretMode.yml")) }
@@ -56,6 +60,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Étiquettes du site actif illisibles.' }
     $labels = $labelsJson | ConvertFrom-Json
     if ($labels.'com.docker.compose.config-hash' -cne $expectedHash) { throw 'La configuration du site actif diffère du fichier sélectionné. Vérifier la cible et appliquer la configuration avant Artisan.' }
+    if ($env:JDGENEST_DEV_VENDOR -eq '1') {
+        $expectedLock = (Get-FileHash -LiteralPath (Join-Path $root 'code/composer.lock') -Algorithm SHA256).Hash.ToLowerInvariant()
+        $actualLock = docker @compose exec -T site sh -c 'test -r /srv/site/vendor/autoload.php && cat /srv/site/vendor/.jdgenest-lock.sha256'
+        if ($LASTEXITCODE -ne 0 -or "$actualLock".Trim() -cne $expectedLock) { throw 'Vendor et composer.lock divergent : utiliser composer install.' }
+    }
     $compose += 'exec'
     if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { $compose += '-T' }
     $compose += @('--user','www-data','--workdir','/srv/site','site','sh','/usr/local/bin/site-start','php','-r')

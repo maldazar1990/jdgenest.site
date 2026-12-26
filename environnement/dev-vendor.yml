@@ -1,0 +1,17 @@
+# Opt-in only, after Composer installs the current lockfile in dev_vendor.
+services:
+  site:
+    volumes:
+      - dev_vendor:/srv/site/vendor:ro
+      - dev_bootstrap_cache:/srv/site/bootstrap/cache
+  worker:
+    volumes:
+      - dev_vendor:/srv/site/vendor:ro
+      - dev_bootstrap_cache:/srv/site/bootstrap/cache
+  scheduler:
+    volumes:
+      - dev_vendor:/srv/site/vendor:ro
+      - dev_bootstrap_cache:/srv/site/bootstrap/cache
+
+volumes:
+  dev_bootstrap_cache:

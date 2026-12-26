@@ -4,6 +4,7 @@ import laravel from 'laravel-vite-plugin';
 export default defineConfig(({ command }) => ({
     plugins: [
         laravel({
+            hotFile: process.env.VITE_HOT_FILE || 'public/hot',
             input: [
                 'resources/sass/app.scss',
                 'resources/js/app.js',

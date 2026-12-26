@@ -39,8 +39,7 @@ commande qui modifie des services ou des données.
 | `help`, `init --help` | Affiche l'aide générale ou l'aide des secrets. |
 | `init [OPTION] [FICHIER]` | Prépare la configuration et les secrets ; `--check` contrôle sans modification. Voir [secrets](secrets.md). |
 | `config` | Valide la configuration Compose. |
-| `build` | Construit les images locales sans démarrer les services. |
-| `install` | Prépare les images et démarre les services, sans migration automatique. |
+| `install` | Télécharge les images publiées et démarre les services, sans migration automatique. |
 | `start`, `stop`, `restart` | Démarre sans construction, arrête les services et tâches, ou redémarre le site. |
 | `status`, `logs`, `doctor` | Affiche l'état, les 100 dernières lignes ou diagnostique les services actifs. |
 | `apply` | Applique la configuration sans reconstruire et actualise les tâches déjà actives. |
@@ -67,7 +66,7 @@ jdgenest restore --env-file /etc/jdgenest/site.defaults --all /chemin/archive
 
 ## Mise à jour et retour arrière
 
-`update --check` contacte le dépôt distant et compare les révisions sans déployer. `update` exige une branche suivie, propre et compatible avec une avance rapide. Les options `--full`, `--assets` et `--composer` ciblent la construction locale. `rollback --confirm-compatible` réactive les images précédentes sans restaurer les données : vérifier d'abord leur compatibilité avec la base. Voir [déploiement](deployment.md#mise-à-jour-des-images).
+`update --check` contacte le dépôt distant et compare les révisions sans déployer. `update` exige une branche suivie, propre et compatible avec une avance rapide et télécharge les images publiées. Les options de compilation locale ne sont plus disponibles. `rollback --confirm-compatible` réactive les images précédentes sans restaurer les données : vérifier d'abord leur compatibilité avec la base. Voir [déploiement](deployment.md#mise-à-jour-des-images).
 
 ## Emplacement des données du site
 

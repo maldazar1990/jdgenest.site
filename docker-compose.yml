@@ -52,12 +52,6 @@ services:
   site:
     logging: *default-logging
     image: jdgenest-site:${RELEASE:-dev}
-    build:
-      context: .
-      dockerfile: environnement/Dockerfile
-      target: site
-      args:
-        INSTALL_DEV: "${INSTALL_DEV:-false}"
     restart: ${JDGENEST_RESTART_POLICY:-unless-stopped}
     depends_on:
       db: {condition: service_healthy}
@@ -138,10 +132,6 @@ services:
   web:
     logging: *default-logging
     image: jdgenest-web:${RELEASE:-dev}
-    build:
-      context: .
-      dockerfile: environnement/Dockerfile
-      target: web
     restart: ${JDGENEST_RESTART_POLICY:-unless-stopped}
     networks: [frontend]
     depends_on:

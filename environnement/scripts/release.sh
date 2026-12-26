@@ -34,33 +34,47 @@ check_image_owners() {
 
 # Never resolve a mutable branch or latest tag on the registry.
 pull_pair() {
-    local target ref actual
+    local target ref actual platform tag
+    platform=$(docker info --format '{{.OSType}}/{{.Architecture}}') || fail_release 'Impossible de déterminer la plateforme Docker.'
+    case "$platform" in
+        linux/arm64|linux/aarch64) platform=linux/arm64 ;;
+        linux/amd64|linux/x86_64) platform=linux/amd64 ;;
+        *) fail_release "Plateforme Docker non prise en charge : $platform" ;;
+    esac
+    [[ $revision =~ ^[0-9a-f]{40}$ ]] || fail_release 'Révision Git invalide.'
+    tag=$revision
+    case "$environment" in local|dev|development) tag="dev-$revision" ;; esac
     for target in site web; do
-        ref="$registry-$target:$revision"
-        docker pull --platform linux/arm64 "$ref"
+        ref="$registry-$target:$tag"
+        docker pull --platform "$platform" "$ref" || fail_release "Téléchargement impossible pour $target à la révision $revision."
         actual=$(docker image inspect --format '{{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}}' "$ref")
-        [[ $actual == "linux/arm64 $revision" ]] || fail_release "Image $target incompatible avec la révision."
+        [[ $actual == "$platform $revision" ]] || fail_release "Image $target incompatible avec la plateforme ou la révision."
         docker image inspect --format '{{.Id}}' "$ref" > "$work/$target"
     done
 }
 
-build_pair() {
-    local target context=. args=() install_dev=false
-    case "$environment" in local|dev|development) install_dev=true ;; esac
-    if [[ $(git rev-parse HEAD) != "$revision" ]]; then
-        context="$work/context"
-        mkdir -- "$context"
-        git archive "$revision" code environnement | tar -xf - -C "$context"
-    fi
-    case $option in
-        --full) args=(--pull --no-cache) ;;
-        --assets) args=(--no-cache-filter assets) ;;
-        --composer) args=(--no-cache-filter deps) ;;
+# Tool images are development-only and must match the application revision.
+pull_dev_tools() {
+    local target ref actual platform
+    platform=$(docker info --format '{{.OSType}}/{{.Architecture}}') || fail_release 'Plateforme Docker indisponible.'
+    case "$platform" in
+        linux/arm64|linux/aarch64) platform=linux/arm64 ;;
+        linux/amd64|linux/x86_64) platform=linux/amd64 ;;
+        *) fail_release "Plateforme Docker non prise en charge : $platform" ;;
     esac
-    for target in site web; do
-        docker buildx build --load --build-arg "INSTALL_DEV=$install_dev" ${args[@]+"${args[@]}"} --target "$target" -f "$context/environnement/Dockerfile" \
-            --iidfile "$work/$target" --label "org.opencontainers.image.revision=$revision" "$context"
+    for target in node composer; do
+        ref="$registry-$target:dev-$revision"
+        docker pull --platform "$platform" "$ref" || fail_release "Image d'outillage indisponible : $target."
+        actual=$(docker image inspect --format '{{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}}' "$ref")
+        [[ $actual == "$platform $revision" ]] || fail_release "Image d'outillage incompatible : $target."
+        docker image inspect --format '{{.Id}}' "$ref" > "$work/$target"
+        [[ $(<"$work/$target") =~ ^sha256:[a-f0-9]{64}$ ]] || fail_release "Identifiant image invalide : $target."
     done
+}
+
+tag_dev_tools() {
+    docker image tag "$(<"$work/node")" jdgenest-node:dev &&
+    docker image tag "$(<"$work/composer")" jdgenest-composer:dev
 }
 
 tag_pair() {
@@ -97,6 +111,9 @@ sync_revision() {
         echo "Révision distante : $upstream. Aucune activation."
         exit 0
     fi
+    if [[ ${JDGENEST_DEV_VENDOR:-0} == 1 ]] && ! git diff --quiet HEAD "$upstream" -- code/composer.lock; then
+        fail_release 'Le verrouillage Composer change : synchroniser le dépôt et réinstaller vendor avant activation du volume DEV.'
+    fi
     git diff --quiet HEAD "$upstream" -- docker-compose.yml environnement/async.yml environnement/dev.yml environnement/prod.yml environnement/async-dev.yml 'environnement/config/*.defaults' \
         environnement/config/mail-secret*.yml environnement/secrets-*.yml ||
         fail_release 'Configuration des services modifiée. Examiner et intégrer séparément avant la bascule.'
@@ -109,7 +126,7 @@ release_main() {
     gitdir=$(git rev-parse --absolute-git-dir)
     work="$gitdir/jdgenest-release.lockdir"
     mkdir -- "$work" || fail_release 'Opération en cours ou verrou résiduel dans le dossier Git.'
-    trap 'rm -rf -- "${work:?}/context"; rm -f -- "$work/site" "$work/web" "$work/pair"; rmdir -- "$work"' EXIT
+    trap 'rm -rf -- "${work:?}/context"; rm -f -- "$work/site" "$work/web" "$work/node" "$work/composer" "$work/pair"; rmdir -- "$work"' EXIT
     if [[ $action == update ]]; then sync_revision; fi
     release_config
     check_image_owners
@@ -117,9 +134,12 @@ release_main() {
     bash "$root/environnement/scripts/init.sh" --check-only "$settings"
     state="$gitdir/jdgenest-$project"
     if [[ $action == install ]]; then
+        [[ -n $registry ]] || fail_release 'Configurer JDGENEST_GHCR pour télécharger les images publiées.'
         revision=$(git rev-parse HEAD)
         pull_pair
+        if [[ $environment == local || $environment == dev || $environment == development ]]; then pull_dev_tools; fi
         tag_pair "$(<"$work/site")" "$(<"$work/web")"
+        if [[ $environment == local || $environment == dev || $environment == development ]]; then tag_dev_tools; fi
         return
     fi
     running=$("${compose[@]}" "${async[@]}" --profile worker --profile scheduler ps --status running --services)
@@ -137,12 +157,10 @@ release_main() {
         [[ -f $state.previous ]] || fail_release 'Aucune paire précédente enregistrée.'
         read -r next_site next_web < "$state.previous"
     else
-        if [[ -n $registry ]]; then
-            [[ -z $option ]] || fail_release 'Options de compilation réservées au mode local. Désactiver JDGENEST_GHCR explicitement.'
-            pull_pair
-        else
-            build_pair
-        fi
+        [[ -n $registry ]] || fail_release 'Configurer JDGENEST_GHCR pour télécharger les images publiées.'
+        [[ -z $option ]] || fail_release 'La compilation locale est désactivée ; publier les images sur GitHub.'
+        pull_pair
+        if [[ $environment == local || $environment == dev || $environment == development ]]; then pull_dev_tools; fi
         next_site=$(<"$work/site")
         next_web=$(<"$work/web")
     fi
@@ -151,6 +169,7 @@ release_main() {
         docker image inspect --format '{{.Id}}' "$id" >/dev/null
     done
     if [[ $next_site == "$current_site" && $next_web == "$current_web" ]]; then
+        if [[ $action == update && ( $environment == local || $environment == dev || $environment == development ) ]]; then tag_dev_tools; fi
         if [[ $action == update ]]; then git merge --ff-only "$revision"; fi
         echo 'Ces images sont déjà actives.'; return
     fi
@@ -170,5 +189,6 @@ release_main() {
         activate_pair "$current_site" "$current_web" || fail_release 'Reprise en échec. Intervention requise.'
         fail_release 'Images initiales réactivées. Vérifier les données et les tâches.'
     fi
+    if [[ $action == update && ( $environment == local || $environment == dev || $environment == development ) ]]; then tag_dev_tools; fi
     echo 'Images activées et contrôles réussis. Aucune migration exécutée.'
 }

@@ -26,8 +26,8 @@ if [[ ${1:-} == update || ${1:-} == rollback ]]; then
         shift
     fi
     case "$action:$option" in
-        update:|update:--check|update:--assets|update:--composer|update:--full|rollback:--confirm-compatible) ;;
-        *) echo 'Usage : update [--check|--assets|--composer|--full] ou rollback --confirm-compatible' >&2; exit 64 ;;
+        update:|update:--check|rollback:--confirm-compatible) ;;
+        *) echo 'Usage : update [--check] ou rollback --confirm-compatible ; la compilation est effectuée sur GitHub.' >&2; exit 64 ;;
     esac
     if (( $# > 1 )); then exit 64; fi
     set -- "$action" "${1:-$root/.env}"
@@ -69,9 +69,7 @@ if [[ $action == help ]]; then
         if [[ -f "$root/environnement/docs/aide-dev.txt" ]]; then
             cat "$root/environnement/docs/aide-dev.txt"
         else
-            printf '%s\n' 'DEV : node {start|stop|restart|debug|status|rebuild|version|install|update|outdated|build|audit|shell|logs}' \
-                'DEV : composer {version|install|update|outdated|audit|shell}' \
-                'Alias : node-install, composer-install, etc.'
+            printf '%s\n' 'DEV : images et assets publiés sur GitHub Actions ; utiliser update après publication.'
         fi
     fi
     exit 0
@@ -103,20 +101,23 @@ if [[ ${JDGENEST_MAIL_SECRET:-0} == 1 ]]; then
     compose+=(-f environnement/config/mail-secret-$secret_mode.yml)
     async+=(-f environnement/config/mail-secret-async.yml)
 fi
+if [[ ${JDGENEST_DEV_VENDOR:-0} == 1 ]]; then
+    [[ $mode == dev ]] || { echo 'JDGENEST_DEV_VENDOR est réservé au développement.' >&2; exit 64; }
+    # The overlay also extends the background services defined by async files.
+    compose+=("${async[@]}" -f environnement/dev-vendor.yml)
+    async=()
+elif [[ ${JDGENEST_DEV_VENDOR:-0} != 0 ]]; then
+    echo 'JDGENEST_DEV_VENDOR doit valoir 0 ou 1.' >&2; exit 64
+fi
 if [[ $action == rollback && $option != --confirm-compatible ]]; then
     echo 'Le rollback nécessite --confirm-compatible.' >&2
     exit 64
 fi
 printf 'Environnement : %s\n' "$mode" >&2
 site_services=(site web)
-site_build_services=(site web)
-if [[ $mode == dev ]]; then
-    site_services+=(node)
-    site_build_services+=(node composer)
-fi
 case "$action" in
     node-*|composer-*)
-        if [[ $mode != dev ]]; then echo 'Commande réservée au développement.' >&2; exit 64; fi
+        [[ $mode == dev ]] || { echo 'Commande réservée au développement.' >&2; exit 64; }
         ;;
 esac
 case "$action" in
@@ -131,13 +132,47 @@ case "$action" in
         fi
         ;;
 esac
-composer_tool() {
-    "${compose[@]}" run --rm --no-deps -T composer "$@"
-}
 permission_preflight() {
+    check_dev_vendor
     # Runs with the service's user and mounts, without touching existing files.
     "${compose[@]}" run --rm -T --no-deps --pull never --entrypoint sh site /usr/local/bin/check-site-permissions
     "${compose[@]}" run --rm -T --no-deps --pull never --entrypoint sh web /docker-entrypoint.d/40-check-permissions.sh
+}
+
+check_dev_vendor() {
+    [[ ${JDGENEST_DEV_VENDOR:-0} == 1 ]] || return 0
+    "${compose[@]}" --profile tools run --rm -T --no-deps --pull never --entrypoint sh composer -ec '
+        test -s vendor/autoload.php && test -f vendor/.jdgenest-lock.sha256 &&
+        test "$(sha256sum composer.lock | cut -d " " -f 1)" = "$(cat vendor/.jdgenest-lock.sha256)" || {
+            echo "Vendor absent ou verrouillage modifié : exécuter composer install avant activation." >&2; exit 1;
+        }
+    '
+}
+
+composer_tool() {
+    "${compose[@]}" --profile tools run --rm -T --no-deps --pull never composer "$@"
+}
+
+check_vendor_idle() {
+    local project volume users volumes
+    project=$("${compose[@]}" config | sed -n 's/^name: //p')
+    [[ $project =~ ^[a-z0-9][a-z0-9_-]*$ ]] || { echo 'Projet Compose invalide.' >&2; return 1; }
+    volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$project" --filter 'label=com.docker.compose.volume=dev_vendor') || return 1
+    while IFS= read -r volume; do
+        [[ -n $volume ]] || continue
+        users=$(docker ps -q --filter "volume=$volume") || return 1
+        [[ -z $users ]] || { echo 'Le volume vendor DEV est utilisé : arrêter les services qui le montent avant Composer.' >&2; return 1; }
+    done <<< "$volumes"
+}
+
+composer_sync() {
+    local action=$1
+    check_vendor_idle
+    "${compose[@]}" --profile tools run --rm -T --no-deps --pull never --entrypoint sh composer -ec '
+        printf "%s\n" dirty > vendor/.jdgenest-lock.sha256
+        composer "$1" --no-interaction --no-plugins --no-scripts --prefer-dist
+        sha256sum composer.lock | cut -d " " -f 1 > vendor/.jdgenest-lock.sha256
+    ' sh "$action"
 }
 
 case "$action" in
@@ -151,12 +186,6 @@ case "$action" in
         "${compose[@]}" exec -T site sh /usr/local/bin/site-start php /srv/site/health.php
         "${compose[@]}" exec -T web sh /docker-entrypoint.d/40-check-permissions.sh
         "${compose[@]}" exec -T web wget -qO /dev/null http://127.0.0.1:8080/fpm-ping
-        if [[ $mode == dev ]]; then
-            "${compose[@]}" exec -T node node --version
-            "${compose[@]}" exec -T node pnpm --version
-            "${compose[@]}" exec -T node node -e "fetch('http://127.0.0.1:5173/@vite/client').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-            composer_tool --version
-        fi
         echo 'Laravel, PHP-FPM, MariaDB, Redis et Nginx répondent.' 
         ;;
     apply)
@@ -164,43 +193,36 @@ case "$action" in
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
         permission_preflight
         running="$("${compose[@]}" "${async[@]}" --profile worker --profile scheduler ps --status running --services)"
-        "${compose[@]}" up -d --wait --no-build "${site_services[@]}"
+        "${compose[@]}" up -d --wait --no-build --pull never "${site_services[@]}"
         for service in worker scheduler; do
             if grep -qx "$service" <<< "$running"; then
-                "${compose[@]}" "${async[@]}" --profile "$service" up -d --no-build "$service"
+                "${compose[@]}" "${async[@]}" --profile "$service" up -d --no-build --pull never "$service"
             fi
         done
         ;;
     build)
-        "${compose[@]}" build "${site_build_services[@]}"
+        echo 'La compilation locale est désactivée ; publier les images sur GitHub.' >&2
+        exit 64
         ;;
     install)
         bash "$root/environnement/scripts/init.sh" --non-interactive "$settings"
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
         source "$root/environnement/scripts/release.sh"
-        release_config
-        if [[ -n $registry ]]; then
-            release_main
-            if [[ $mode == dev ]]; then "${compose[@]}" build node composer; fi
-        else
-            "${compose[@]}" build "${site_build_services[@]}"
-        fi
+        release_main
+        "${compose[@]}" pull db redis
         permission_preflight
-        "${compose[@]}" up -d --wait --no-build "${site_services[@]}"
+        "${compose[@]}" up -d --wait --no-build --pull never "${site_services[@]}"
         printf '%s\n' 'Installation des services terminée.' 'Aucune migration de base de données n’a été exécutée.'
         ;;
     start)
         bash "$root/environnement/scripts/init.sh" --non-interactive "$settings"
         permission_preflight
-        "${compose[@]}" up -d --wait --no-build "${site_services[@]}"
+        "${compose[@]}" up -d --wait --no-build --pull never "${site_services[@]}"
         ;;
     update|rollback)
+        if [[ $option != --check ]]; then check_dev_vendor; fi
         source "$root/environnement/scripts/release.sh"
         release_main
-        if [[ $mode == dev && $action == update && $option != --check ]]; then
-            "${compose[@]}" build node composer
-            "${compose[@]}" up -d --wait --no-build node
-        fi
         ;;
     stop)
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler stop
@@ -215,10 +237,12 @@ case "$action" in
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler logs --tail=100
         ;;
     worker)
-        "${compose[@]}" "${async[@]}" --profile worker up -d --no-build worker
+        check_dev_vendor
+        "${compose[@]}" "${async[@]}" --profile worker up -d --no-build --pull never worker
         ;;
     scheduler)
-        "${compose[@]}" "${async[@]}" --profile scheduler up -d --no-build scheduler
+        check_dev_vendor
+        "${compose[@]}" "${async[@]}" --profile scheduler up -d --no-build --pull never scheduler
         ;;
     stop-worker)
         "${compose[@]}" "${async[@]}" --profile worker stop worker
@@ -226,40 +250,23 @@ case "$action" in
     stop-scheduler)
         "${compose[@]}" "${async[@]}" --profile scheduler stop scheduler
         ;;
-    node-start)
-        "${compose[@]}" up -d --wait --no-build node
-        ;;
-    node-stop)
-        "${compose[@]}" stop node
-        ;;
-    node-restart)
-        "${compose[@]}" stop node
-        "${compose[@]}" up -d --wait --no-build node
-        ;;
-    node-debug)
-        "${compose[@]}" stop node
-        printf '%s\n' 'Vite en mode debug (Ctrl+C pour quitter, puis node start pour revenir au mode normal).' >&2
-        "${compose[@]}" run --rm --service-ports --no-deps node sh -ec 'for dir in /src /src/public /src/node_modules /pnpm/store; do [ -d $dir ] && [ -w $dir ] && [ -x $dir ] || { echo Node-permission-insuffisante:$dir >&2; exit 1; }; done; rm -f public/hot; pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store; exec pnpm dev --host 0.0.0.0 --strictPort --debug'
-        ;;
-    node-status)
-        "${compose[@]}" ps -a node
-        ;;
-    node-rebuild)
-        "${compose[@]}" up -d --build --force-recreate --wait node
-        ;;
-    node-version) "${compose[@]}" exec -T node node --version; "${compose[@]}" exec -T node pnpm --version ;;
-    node-install) "${compose[@]}" exec -T node pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store ;;
-    node-update) "${compose[@]}" exec -T node pnpm update --ignore-scripts --store-dir=/pnpm/store ;;
-    node-outdated) "${compose[@]}" exec -T node pnpm outdated ;;
-    node-build) "${compose[@]}" exec -T node pnpm build ;;
-    node-audit) "${compose[@]}" exec -T node pnpm audit ;;
-    node-shell) "${compose[@]}" exec node sh ;;
-    node-logs) "${compose[@]}" logs --tail=100 -f node ;;
+    node-start) "${compose[@]}" --profile tools up -d --wait --no-build --pull never --no-deps node ;;
+    node-stop) "${compose[@]}" --profile tools stop node; "${compose[@]}" --profile tools run --rm -T --no-deps --pull never --entrypoint sh node -ec 'rm -f /vite/hot' ;;
+    node-restart) "${compose[@]}" --profile tools stop node; "${compose[@]}" --profile tools run --rm -T --no-deps --pull never --entrypoint sh node -ec 'rm -f /vite/hot'; "${compose[@]}" --profile tools up -d --wait --no-build --pull never --no-deps node ;;
+    node-debug) "${compose[@]}" --profile tools stop node; "${compose[@]}" --profile tools run --rm --service-ports --no-deps --pull never --entrypoint sh node -ec 'pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store; exec pnpm dev --host 0.0.0.0 --strictPort --debug' ;;
+    node-status) "${compose[@]}" --profile tools ps -a node ;;
+    node-version) "${compose[@]}" --profile tools run --rm -T --no-deps --pull never --entrypoint sh node -ec 'node --version; pnpm --version' ;;
+    node-install) "${compose[@]}" --profile tools exec -T node pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store ;;
+    node-update) "${compose[@]}" --profile tools exec -T node pnpm update --ignore-scripts --store-dir=/pnpm/store ;;
+    node-outdated) "${compose[@]}" --profile tools exec -T node pnpm outdated ;;
+    node-audit) "${compose[@]}" --profile tools exec -T node pnpm audit ;;
+    node-shell) "${compose[@]}" --profile tools exec node sh ;;
+    node-logs) "${compose[@]}" --profile tools logs --tail=100 -f node ;;
     composer-version) composer_tool --version ;;
-    composer-install) composer_tool install --no-interaction --no-plugins --no-scripts --prefer-dist ;;
-    composer-update) composer_tool update --no-interaction --no-plugins --no-scripts --prefer-dist ;;
+    composer-install) composer_sync install ;;
+    composer-update) composer_sync update ;;
     composer-outdated) composer_tool outdated --locked ;;
     composer-audit) composer_tool audit --locked ;;
-    composer-shell) "${compose[@]}" run --rm --no-deps --entrypoint sh composer -i ;;
+    composer-shell) check_vendor_idle; "${compose[@]}" --profile tools run --rm --no-deps --pull never --entrypoint sh composer -ec 'printf "%s\n" dirty > vendor/.jdgenest-lock.sha256; exec sh -i' ;;
     *) echo "Commande inconnue : $action" >&2; exit 64 ;;
 esac

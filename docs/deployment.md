@@ -17,12 +17,16 @@ Pour placer les données sur un disque dédié, renseigner les chemins et les pa
 
 ## Mise à jour des images
 
-Le workflow [Images ARM64](../.github/workflows/arm64-images.yml) est prévu pour les poussées sur `main`. Il construit les cibles `site` et `web` du Dockerfile sur un runner ARM64, vérifie Laravel avec SQLite en mémoire, teste Nginx et compare les manifestes Vite. Après ces contrôles, il publie `ghcr.io/proprietaire/depot-site:SHA` et `ghcr.io/proprietaire/depot-web:SHA` avec le SHA Git complet. Les deux publications sont successives. Attendre la fin du workflow avant d’actualiser le serveur. Aucune connexion au serveur de production depuis la CI.
+Le workflow [Images](../.github/workflows/arm64-images.yml) construit les cibles `site` et `web` pour Linux ARM64 et AMD64 lors des poussées sur `dev` et `main`. Les tags utilisent le SHA Git complet : `dev-SHA` sur `dev`, `SHA` sur `main`. Les images de développement contiennent les dépendances de développement ; les images de production ne les contiennent pas. Attendre la réussite complète du workflow avant d’actualiser les images : les publications des deux noms sont successives. La CI ne se connecte pas au serveur.
+
+Sur `dev`, le même workflow publie aussi les images d'outillage `-node:dev-SHA` et `-composer:dev-SHA` pour les deux architectures. Leur publication et celle des images applicatives sont des tâches distinctes : attendre la réussite de tout le workflow avant de télécharger la révision.
+
+Le workflow analyse les images et conserve les rapports et SBOM par architecture. Il tente également de publier les attestations de provenance et de SBOM associées aux digests ; une attestation indisponible produit un avertissement et ne doit pas être considérée comme vérifiée. Les fonctionnalités d'attestation des dépôts privés peuvent dépendre de l'offre GitHub et des droits configurés. Le workflow [sécurité](../.github/workflows/security.yml) contrôle les dépendances et la configuration aux pushs et pull requests, puis réanalyse périodiquement les images de `main`. Les vulnérabilités détectées ne bloquent pas encore la publication : examiner les rapports et traiter les alertes. Les rapports de sécurité ne remplacent pas une revue de code ni une preuve de sécurité complète.
 
 ### Configuration serveur
 
-- Vérifier la disponibilité du runner `ubuntu-24.04-arm` et le droit d’écriture des paquets pour le workflow. Pour des images privées, configurer sur le serveur un accès Docker en lecture seule à GHCR. Ne placer aucun jeton dans les fichiers du dépôt.
-- Utiliser un clone propre suivant la branche publiée, Docker Compose, une cible Linux ARM64 et une valeur `RELEASE` stable propre au projet, distincte de `dev`. Ce tag local est partagé sur le moteur Docker. Éviter toute opération concurrente sur les images.
+- Vérifier la disponibilité des runners ARM64 et AMD64 et le droit d’écriture des paquets pour le workflow. Pour des images privées, configurer sur l'hôte un accès Docker en lecture seule à GHCR. Ne placer aucun jeton dans les fichiers du dépôt.
+- Utiliser un clone propre suivant la branche publiée, Docker Compose, une cible Linux ARM64 ou AMD64 et une valeur `RELEASE` stable propre au projet, distincte de `dev` en production. Ce tag local est partagé sur le moteur Docker. Éviter toute opération concurrente sur les images.
 - Dans la configuration privée, adapter les valeurs suivantes. Le préfixe GHCR est en minuscules, sans suffixe de service ni tag. Préparer le dossier de sauvegarde hors dépôt, privé et accessible au compte de déploiement, avec assez d’espace. Voir le [modèle serveur](../environnement/config/production.example).
 
 ```dotenv
@@ -45,10 +49,8 @@ En cas d’échec pendant l’activation, le serveur tente de remettre les deux 
 
 Après un succès, pour réactiver la paire précédente, vérifier d’abord la compatibilité du code avec le schéma et les fichiers actuels. Après autorisation, utiliser `jdgenest rollback --confirm-compatible /etc/jdgenest/site.defaults`. Une seule paire est mémorisée localement par projet. Le retour arrière ne rétablit ni Git, ni les paramètres, ni les volumes, ni les migrations. Conserver les images précédentes et le dossier Git. Une restauration de données exige une procédure séparée.
 
-### Compilation locale
+### Développement
 
-Sans `JDGENEST_GHCR`, `update` utilise Buildx et le cache Docker. Les variantes `--assets` et `--composer` forcent respectivement l’étape `assets` ou `deps` avec `--no-cache-filter`. Les deux images finales sont produites ensemble pour garder les ressources cohérentes. Les autres étapes dont les sources ont changé peuvent aussi être reconstruites. `--full` actualise les images de base et ignore le cache des couches. Les caches de téléchargement restent utilisables. Ces trois options sont refusées en mode GHCR.
-
-En développement Windows sans fichier serveur, PowerShell utilise le profil local. La branche avance avant la construction locale et les répertoires montés suivent le poste. Le retour arrière concerne uniquement les images. La sauvegarde automatique et la reprise sur échec décrites plus haut concernent le lanceur serveur.
+Les lanceurs ne construisent plus d'images localement et refusent les anciennes options de compilation d'images. En développement, les sources PHP et Blade montées suivent le poste ; les assets et les dépendances viennent des images publiées par défaut. Les images d'outillage publiées permettent aussi d'activer Vite et de tester des dépendances Composer dans un volume distinct : voir [développement](development.md#outils-interactifs-isolés). `update` synchronise Git et télécharge la révision publiée. La sauvegarde automatique et la reprise sur échec décrites plus haut concernent le lanceur serveur.
 
 Test de l’orchestration avec Git et Docker simulés depuis la racine : `bash environnement/scripts/test-release.sh`.

@@ -7,7 +7,7 @@ Depuis la racine du dépôt :
   Linux/macOS :  bash jdgenest.sh ACTION
   Installé :     jdgenest ACTION
 
-Docker, Compose et Buildx sont requis. Git Bash est nécessaire pour
+Docker et Compose sont requis. Git Bash est nécessaire pour
 certaines opérations Windows ; OpenSSL sert à générer les secrets.
 AMD64 et ARM64 dépendent de la disponibilité des images.
 Sur macOS, utiliser un Bash récent : le Bash 3.2 fourni ne couvre pas
@@ -42,8 +42,7 @@ Elle ne corrige ni le code, ni bootstrap/cache, ni les fichiers enfants.
 SERVICES ET MISE À JOUR
 ----------------------
 
-  build                   Construire les images locales
-  install                 Préparer les images et démarrer
+  install                 Télécharger les images publiées et démarrer
   start                   Démarrer sans construire
   apply                   Appliquer la configuration existante
   stop                    Arrêter les services et tâches
@@ -54,9 +53,6 @@ SERVICES ET MISE À JOUR
   artisan ...             Exécuter Artisan dans le conteneur actif
   update                  Actualiser le site et les tâches actives
   update --check          Comparer au dépôt distant sans déployer
-  update --full           Reconstruire complètement en mode local
-  update --assets         Reconstruire les assets en mode local
-  update --composer       Reconstruire les dépendances en mode local
   rollback --confirm-compatible
                           Réactiver les images précédentes
 

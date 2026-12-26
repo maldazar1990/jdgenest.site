@@ -58,15 +58,16 @@ try {
             if (Test-Path -LiteralPath $devHelp -PathType Leaf) {
                 Get-Content -LiteralPath $devHelp -Encoding UTF8
             } else {
-                Write-Output 'DEV : node {start|stop|restart|debug|status|rebuild|version|install|update|outdated|build|audit|shell|logs}'
-                Write-Output 'DEV : composer {version|install|update|outdated|audit|shell}'
-                Write-Output 'Alias : node-install, composer-install, etc.'
+                Write-Output 'DEV : images et assets publiés sur GitHub Actions ; utiliser update après publication.'
             }
         }
         exit 0
     }
-    if ($Action -match '^(node|composer)-' -and $profile -ne 'dev') {
-        throw 'Commande réservée au développement.'
+    if ($Action -match '^(node|composer)-' -and ($profile -ne 'dev' -or -not $isLocal)) {
+        throw 'Commande réservée au développement local.'
+    }
+    if ($Action -eq 'build') {
+        throw 'La construction des images est réalisée par GitHub Actions.'
     }
     $env:SITE_ENV = if ($profile -eq 'prod') { 'production' } else { 'local' }
     $env:APP_ENV = $env:SITE_ENV
@@ -133,30 +134,78 @@ try {
             '-f','docker-compose.yml','-f',"environnement/$profile.yml",'-f','environnement/async.yml')
         if ($profile -eq 'dev') { $compose += @('-f','environnement/async-dev.yml') }
     }
+    if ($env:JDGENEST_DEV_VENDOR -eq '1') {
+        if (-not $isLocal -or $profile -ne 'dev') { throw 'JDGENEST_DEV_VENDOR est réservé au développement local.' }
+        $compose += @('-f','environnement/dev-vendor.yml')
+    }
     $secretMode = & "$PSScriptRoot/secret-mode.ps1" $(if ($resolvedConfig) { $resolvedConfig } else { '.env' })
     $compose += @('-f',"environnement/secrets-$secretMode.yml")
     if ($env:JDGENEST_MAIL_SECRET -eq '1') { $compose += @('-f',"environnement/config/mail-secret-$secretMode.yml",'-f','environnement/config/mail-secret-async.yml') }
     $services = @('site','web')
-    $buildServices = @('site','web')
-    if ($profile -eq 'dev') {
-        $services += 'node'
-        $buildServices += @('node','composer')
-    }
-    function Start-DevNode {
-        if ($profile -eq 'dev') {
-            docker @compose up -d --wait --no-build node
-            if ($LASTEXITCODE) { throw 'Démarrage de Vite impossible.' }
-        }
-    }
-    function Invoke-ComposerTool {
-        docker @compose run --rm --no-deps -T composer @args
-        if ($LASTEXITCODE) { throw "Composer a échoué (code $LASTEXITCODE)." }
-    }
     function Test-SitePermissions {
         docker @compose run --rm -T --no-deps --pull never --entrypoint sh site /usr/local/bin/check-site-permissions
         if ($LASTEXITCODE) { throw 'Contrôle du site impossible : consulter les erreurs Docker ou les permissions affichées ci-dessus.' }
         docker @compose run --rm -T --no-deps --pull never --entrypoint sh web /docker-entrypoint.d/40-check-permissions.sh
         if ($LASTEXITCODE) { throw 'Contrôle du serveur web impossible : consulter les erreurs Docker ou les permissions affichées ci-dessus.' }
+    }
+    function Get-PublishedPair([string]$revision, [string[]]$targets = @('site','web')) {
+        if ($revision -notmatch '^[0-9a-f]{40}$') { throw 'Révision Git invalide.' }
+        $branch = (git branch --show-current).Trim()
+        if ($LASTEXITCODE -or $branch -ne 'dev') { throw 'La branche locale dev est requise pour les images de développement.' }
+        $registry = $null
+        foreach ($line in @(docker @compose config --environment)) {
+            if ($line -match '^JDGENEST_GHCR=(.*)$') { $registry = $Matches[1].Trim() }
+        }
+        if ($LASTEXITCODE) { throw 'Configuration Compose illisible.' }
+        if (-not $registry) {
+            $remote = (git remote get-url origin).Trim()
+            if ($LASTEXITCODE -or $remote -notmatch '^(?:https://github\.com/|git@github\.com:)([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?$') {
+                throw 'Configurer JDGENEST_GHCR=ghcr.io/proprietaire/depot ou un remote origin GitHub.'
+            }
+            $registry = "ghcr.io/$($Matches[1])/$($Matches[2])".ToLowerInvariant()
+        }
+        if ($registry -notmatch '^ghcr\.io/[a-z0-9_.-]+/[a-z0-9_.-]+$') { throw 'Préfixe GHCR invalide.' }
+        $architecture = (docker info --format '{{.Architecture}}').Trim()
+        if ($LASTEXITCODE) { throw 'Architecture du moteur Docker indisponible.' }
+        $arch = switch ($architecture) { { $_ -in 'x86_64','amd64' } { 'amd64' } { $_ -in 'aarch64','arm64' } { 'arm64' } default { throw 'Architecture Docker non prise en charge.' } }
+        $pair = @{}
+        foreach ($service in $targets) {
+            if ($service -notin 'site','web','node','composer') { throw 'Service publié invalide.' }
+            $reference = "${registry}-${service}:dev-$revision"
+            docker pull --platform "linux/$arch" $reference | Out-Host
+            if ($LASTEXITCODE) { throw "Image publiée indisponible : $service ; vérifier le workflow GitHub." }
+            $actual = docker image inspect --format '{{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}}' $reference
+            if ($LASTEXITCODE -or $actual -ne "linux/$arch $revision") { throw "Plateforme ou révision invalide : $service" }
+            $pair[$service] = docker image inspect --format '{{.Id}}' $reference
+            if ($LASTEXITCODE -or $pair[$service] -notmatch '^sha256:[0-9a-f]{64}$') { throw "Image invalide : $service" }
+        }
+        return $pair
+    }
+    function Ensure-DevTool([string]$service) {
+        if (-not $isLocal -or $profile -ne 'dev') { throw 'Les outils interactifs sont réservés au profil local de développement.' }
+        if ($service -notin 'node','composer') { throw 'Outil de développement invalide.' }
+        $revision = (git rev-parse HEAD).Trim()
+        if ($LASTEXITCODE) { throw 'Révision Git illisible.' }
+        $image = Get-PublishedPair $revision @($service)
+        docker image tag $image[$service] "jdgenest-${service}:dev"
+        if ($LASTEXITCODE) { throw "Préparation de l'image $service impossible." }
+    }
+    function Invoke-DevComposer {
+        Ensure-DevTool 'composer'
+        docker @compose --profile tools run --rm --no-deps --pull never -T composer @args
+        if ($LASTEXITCODE) { throw "Composer a échoué (code $LASTEXITCODE)." }
+    }
+    function Assert-DevVendorUnused {
+        $volumes = @(docker volume ls --filter 'label=com.docker.compose.project=jdgenest-dev' --filter 'label=com.docker.compose.volume=dev_vendor' --format '{{.Name}}')
+        if ($LASTEXITCODE -or $volumes.Count -gt 1) { throw 'Identification du volume vendor DEV impossible.' }
+        if ($volumes.Count -eq 1 -and $volumes[0]) {
+            $users = @(docker ps --filter "volume=$($volumes[0])" --format '{{.ID}}')
+            if ($LASTEXITCODE -or $users.Count -gt 0) { throw 'Arrêter tous les conteneurs utilisant vendor DEV avant de le modifier.' }
+        }
+    }
+    if ($env:JDGENEST_DEV_VENDOR -eq '1' -and ($Action -in 'install','start','apply','worker','scheduler','restart','rollback' -or ($Action -eq 'update' -and $Mode -ne 'check'))) {
+        docker @compose --profile tools run --rm --no-deps --pull never -T --entrypoint sh composer -ec 'test -f vendor/autoload.php && test -f vendor/.jdgenest-lock.sha256 && test "$(cat vendor/.jdgenest-lock.sha256)" = "$(sha256sum composer.lock | cut -d " " -f 1)"'
+        if ($LASTEXITCODE) { throw 'Vendor DEV absent ou différent du verrouillage : exécuter composer install avant activation.' }
     }
     switch ($Action) {
         'config' { docker @compose --profile worker --profile scheduler config --quiet }
@@ -178,36 +227,72 @@ try {
                 if ($LASTEXITCODE) { throw 'Permissions de lecture Nginx insuffisantes.' }
                 docker @compose exec -T web wget -qO /dev/null http://127.0.0.1:8080/fpm-ping
                 if ($LASTEXITCODE) { throw 'Contrôle Nginx échoué.' }
-                if ($profile -eq 'dev') {
-                    docker @compose exec -T node node --version
-                    if ($LASTEXITCODE) { throw 'Node indisponible.' }
-                    docker @compose exec -T node pnpm --version
-                    if ($LASTEXITCODE) { throw 'pnpm indisponible.' }
-                    docker @compose exec -T node node -e "fetch('http://127.0.0.1:5173/@vite/client').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-                    if ($LASTEXITCODE) { throw 'Vite indisponible.' }
-                    Invoke-ComposerTool --version
-                }
                 Write-Output 'Laravel, PHP-FPM, MariaDB, Redis et Nginx répondent.' 
             } else {
                 Test-SitePermissions
                 $running = @(docker @compose --profile worker --profile scheduler ps --status running --services)
                 if ($LASTEXITCODE) { throw 'Services indisponibles.' }
                 if ($isLocal) { & "$PSScriptRoot\demarrer.ps1" }
-                else { docker @compose up -d --wait --no-build site web }
+                else { docker @compose up -d --wait --no-build --pull never site web }
                 if ($LASTEXITCODE) { throw 'Application de la configuration impossible.' }
-                Start-DevNode
                 foreach ($service in @('worker','scheduler')) {
                     if ($running -contains $service) {
                         if ($isLocal) { & "$PSScriptRoot\demarrer-taches.ps1" -Service $service }
-                        else { docker @compose --profile $service up -d --no-build $service }
+                        else { docker @compose --profile $service up -d --no-build --pull never $service }
                         if ($LASTEXITCODE) { throw "Actualisation impossible : $service" }
                     }
                 }
             }
         }
         'build' {
-            docker @compose build @buildServices
-            if ($LASTEXITCODE) { throw 'Construction des images impossible.' }
+            throw 'La compilation est réalisée exclusivement par GitHub Actions.'
+        }
+        'node-start' {
+            Ensure-DevTool 'node'
+            docker @compose --profile tools up -d --wait --no-build --pull never node
+            if ($LASTEXITCODE) { throw 'Démarrage Vite impossible.' }
+        }
+        'node-stop' {
+            docker @compose --profile tools stop node
+            if ($LASTEXITCODE) { throw 'Arrêt Vite impossible.' }
+            docker @compose --profile tools run --rm --no-deps --pull never -T --entrypoint sh node -ec 'rm -f /vite/hot'
+            if ($LASTEXITCODE) { throw 'Nettoyage du marqueur Vite impossible.' }
+        }
+        'node-restart' {
+            Ensure-DevTool 'node'
+            docker @compose --profile tools up -d --force-recreate --wait --no-build --pull never node
+            if ($LASTEXITCODE) { throw 'Redémarrage Vite impossible.' }
+        }
+        'node-status' { docker @compose --profile tools ps -a node }
+        'node-logs' { docker @compose --profile tools logs --tail=100 -f node }
+        'node-version' { docker @compose --profile tools exec -T node node --version; if ($LASTEXITCODE) { throw 'Node indisponible.' }; docker @compose --profile tools exec -T node pnpm --version }
+        'node-install' { docker @compose --profile tools exec -T node pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store }
+        'node-update' { docker @compose --profile tools exec -T node pnpm update --ignore-scripts --store-dir=/pnpm/store }
+        'node-outdated' { docker @compose --profile tools exec -T node pnpm outdated }
+        'node-audit' { docker @compose --profile tools exec -T node pnpm audit }
+        'node-shell' { docker @compose --profile tools exec node sh }
+        { $_ -in 'node-rebuild','node-build','node-debug' } { throw 'Utiliser node start pour Vite ; les images et assets de distribution sont construits par GitHub.' }
+        'composer-version' { Invoke-DevComposer --version }
+        { $_ -in 'composer-install','composer-update' } {
+            Ensure-DevTool 'composer'
+            Assert-DevVendorUnused
+            # Invalidate first: a failed install must never certify a partial vendor tree.
+            docker @compose --profile tools run --rm --no-deps --pull never -T --entrypoint sh composer -ec 'rm -f vendor/.jdgenest-lock.sha256'
+            if ($LASTEXITCODE) { throw 'Préparation du volume Composer impossible.' }
+            $verb = if ($Action -eq 'composer-install') { 'install' } else { 'update' }
+            docker @compose --profile tools run --rm --no-deps --pull never -T composer $verb --no-interaction --no-plugins --no-scripts --prefer-dist
+            if ($LASTEXITCODE) { throw 'Installation Composer échouée ; le volume de développement reste désactivé.' }
+            docker @compose --profile tools run --rm --no-deps --pull never -T --entrypoint sh composer -ec 'test -f vendor/autoload.php; sha256sum composer.lock | cut -d " " -f 1 > vendor/.jdgenest-lock.sha256'
+            if ($LASTEXITCODE) { throw 'Vérification du volume Composer impossible.' }
+        }
+        'composer-outdated' { Invoke-DevComposer outdated --locked }
+        'composer-audit' { Invoke-DevComposer audit --locked }
+        'composer-shell' {
+            Ensure-DevTool 'composer'
+            Assert-DevVendorUnused
+            docker @compose --profile tools run --rm --no-deps --pull never -T --entrypoint sh composer -ec 'rm -f vendor/.jdgenest-lock.sha256'
+            if ($LASTEXITCODE) { throw 'Préparation du volume Composer impossible.' }
+            docker @compose --profile tools run --rm --no-deps --pull never --entrypoint sh composer -i
         }
         'install' {
             if ($isLocal) { & "$PSScriptRoot\init.ps1" }
@@ -217,19 +302,26 @@ try {
                 # init may have just created .env; use the same settings for build and start.
                 $compose = @('compose','--project-directory','.','--env-file','environnement/config/dev.defaults','--env-file','.env',
                     '-p','jdgenest-dev','-f','docker-compose.yml','-f','environnement/dev.yml','-f','environnement/async.yml','-f','environnement/async-dev.yml')
+                if ($env:JDGENEST_DEV_VENDOR -eq '1') { $compose += @('-f','environnement/dev-vendor.yml') }
                 $secretMode = & "$PSScriptRoot/secret-mode.ps1" $(if ($resolvedConfig) { $resolvedConfig } else { '.env' })
     $compose += @('-f',"environnement/secrets-$secretMode.yml")
     if ($env:JDGENEST_MAIL_SECRET -eq '1') { $compose += @('-f',"environnement/config/mail-secret-$secretMode.yml",'-f','environnement/config/mail-secret-async.yml') }
             }
             docker @compose --profile worker --profile scheduler config --quiet
             if ($LASTEXITCODE) { throw 'Configuration Compose invalide.' }
-            docker @compose build @buildServices
-            if ($LASTEXITCODE) { throw 'Construction des images impossible.' }
+            docker @compose pull db redis
+            if ($LASTEXITCODE) { throw 'Téléchargement des images MariaDB et Redis impossible.' }
+            $revision = (git rev-parse HEAD).Trim()
+            if ($LASTEXITCODE) { throw 'Révision Git illisible.' }
+            $published = Get-PublishedPair $revision
+            foreach ($service in 'site','web') {
+                docker image tag $published[$service] "jdgenest-${service}:dev"
+                if ($LASTEXITCODE) { throw "Étiquetage impossible : $service" }
+            }
             Test-SitePermissions
             if ($isLocal) { & "$PSScriptRoot\demarrer.ps1" }
-            else { docker @compose up -d --wait --no-build site web }
+            else { docker @compose up -d --wait --no-build --pull never site web }
             if ($LASTEXITCODE) { throw 'Démarrage des services impossible.' }
-            Start-DevNode
             Write-Output 'Installation des services terminée. Aucune migration de base de données n''a été exécutée.'
         }
         'start' {
@@ -238,12 +330,12 @@ try {
             if ($LASTEXITCODE) { throw 'Invalid prerequisites.' }
             Test-SitePermissions
             if ($isLocal) { & "$PSScriptRoot\demarrer.ps1" }
-            else { docker @compose up -d --wait --no-build site web }
+            else { docker @compose up -d --wait --no-build --pull never site web }
             if ($LASTEXITCODE) { throw 'Démarrage des services impossible.' }
-            Start-DevNode
         }
         { $_ -in 'update','rollback' } {
             if ($Action -eq 'update') {
+                if ($Mode -notin 'default','check') { throw 'Les options de compilation locale ne sont plus disponibles.' }
                 git symbolic-ref --quiet HEAD | Out-Null
                 if ($LASTEXITCODE) { throw 'Une branche Git active est requise.' }
                 $changes = @(git status --porcelain --untracked-files=all)
@@ -262,6 +354,11 @@ try {
                     Write-Output 'Comparaison terminée sans fusion ni déploiement.'
                     exit 0
                 }
+                git diff --quiet HEAD '@{upstream}' -- docker-compose.yml environnement
+                if ($LASTEXITCODE) { throw 'Configuration ou scripts modifiés : intégrer les changements avant update.' }
+                $upstreamRevision = (git rev-parse '@{upstream}').Trim()
+                if ($LASTEXITCODE) { throw 'Révision distante illisible.' }
+                $null = Get-PublishedPair $upstreamRevision
                 git merge --ff-only '@{upstream}'
                 if ($LASTEXITCODE) { throw 'Avance rapide Git impossible.' }
                 $after = git rev-parse HEAD
@@ -280,28 +377,13 @@ try {
                 throw 'Local update requires RELEASE=dev.'
             }
             if ($Action -eq 'update') {
-                $candidateCompose = $compose + @('-f','environnement/candidate.yml')
-                switch ($Mode) {
-                    'full' {
-                        docker @candidateCompose build --pull --no-cache site web
-                        if ($LASTEXITCODE) { throw 'Reconstruction complète impossible.' }
-                    }
-                    { $_ -in 'assets','composer' } {
-                        $stage = if ($Mode -eq 'assets') { 'assets' } else { 'deps' }
-                        foreach ($service in 'site','web') {
-                            $buildArgs = @('buildx','build','--load','--build-arg','INSTALL_DEV=true',
-                                '--target',$service,'-f','environnement/Dockerfile','-t',"jdgenest-${service}:dev-candidate")
-                            # Refresh shared stages once; web reuses the refreshed cache.
-                            if ($service -eq 'site') { $buildArgs += @('--no-cache-filter',$stage) }
-                            $buildArgs += '.'
-                            docker @buildArgs
-                            if ($LASTEXITCODE) { throw "Construction impossible : $service" }
-                        }
-                    }
-                    default {
-                        docker @candidateCompose build site web
-                        if ($LASTEXITCODE) { throw 'Construction des images candidates impossible.' }
-                    }
+                if ($Mode -ne 'default') { throw 'Les options de compilation locale ne sont plus disponibles.' }
+                $revision = (git rev-parse HEAD).Trim()
+                if ($LASTEXITCODE) { throw 'Révision Git illisible.' }
+                $published = Get-PublishedPair $revision
+                foreach ($service in 'site','web') {
+                    docker image tag $published[$service] "jdgenest-${service}:dev-candidate"
+                    if ($LASTEXITCODE) { throw "Étiquetage candidat impossible : $service" }
                 }
                 $source = 'dev-candidate'
             } else {
@@ -313,16 +395,14 @@ try {
             foreach ($service in 'site','web') {
                 $next[$service] = docker image inspect --format '{{.Id}}' "jdgenest-${service}:$source"
                 if ($LASTEXITCODE -or !$next[$service]) { throw "Image indisponible : $service ($source)" }
-                if ($Action -eq 'update') {
-                    $container = docker @compose ps -a -q $service
-                    if ($LASTEXITCODE) { throw "Conteneur illisible : $service" }
-                    if ($container) {
-                        $previous[$service] = docker inspect --format '{{.Image}}' $container
-                    } else {
-                        $previous[$service] = docker image inspect --format '{{.Id}}' "jdgenest-${service}:dev"
-                    }
-                    if ($LASTEXITCODE -or !$previous[$service]) { throw "Image initiale absente : utiliser install." }
+                $container = docker @compose ps -a -q $service
+                if ($LASTEXITCODE) { throw "Conteneur illisible : $service" }
+                if ($container) {
+                    $previous[$service] = docker inspect --format '{{.Image}}' $container
+                } else {
+                    $previous[$service] = docker image inspect --format '{{.Id}}' "jdgenest-${service}:dev"
                 }
+                if ($LASTEXITCODE -or !$previous[$service]) { throw "Image initiale absente : utiliser install." }
             }
             if ($Action -eq 'update' -and ($previous.site -ne $next.site -or $previous.web -ne $next.web)) {
                 foreach ($service in 'site','web') {
@@ -330,22 +410,30 @@ try {
                     if ($LASTEXITCODE) { throw "Sauvegarde impossible : $service" }
                 }
             }
-            foreach ($service in 'site','web') {
-                docker image tag $next[$service] "jdgenest-${service}:dev"
-                if ($LASTEXITCODE) { throw "Activation impossible : $service" }
-            }
-            & "$PSScriptRoot\demarrer.ps1"
-            if ($LASTEXITCODE) { throw 'Mise à jour du site impossible.' }
-            foreach ($service in 'worker','scheduler') {
-                if ($running -contains $service) {
-                    & "$PSScriptRoot\demarrer-taches.ps1" -Service $service
-                    if ($LASTEXITCODE) { throw "Actualisation impossible : $service" }
+            function Activate-LocalPair($pair) {
+                foreach ($service in 'site','web') {
+                    docker image tag $pair[$service] "jdgenest-${service}:dev"
+                    if ($LASTEXITCODE) { throw "Activation impossible : $service" }
                 }
+                & "$PSScriptRoot\demarrer.ps1"
+                if ($LASTEXITCODE) { throw 'Mise à jour du site impossible.' }
+                foreach ($service in 'worker','scheduler') {
+                    if ($running -contains $service) {
+                        & "$PSScriptRoot\demarrer-taches.ps1" -Service $service
+                        if ($LASTEXITCODE) { throw "Actualisation impossible : $service" }
+                    }
+                }
+                docker @compose exec -T site sh /usr/local/bin/site-start php /srv/site/health.php
+                if ($LASTEXITCODE) { throw 'Contrôle Laravel échoué.' }
+                docker @compose exec -T web wget -qO /dev/null http://127.0.0.1:8080/fpm-ping
+                if ($LASTEXITCODE) { throw 'Contrôle Nginx échoué.' }
             }
-            if ($Action -eq 'update' -and $profile -eq 'dev') {
-                docker @compose build node composer
-                if ($LASTEXITCODE) { throw 'Construction des outils DEV impossible.' }
-                Start-DevNode
+            try { Activate-LocalPair $next }
+            catch {
+                $failure = $_
+                try { Activate-LocalPair $previous }
+                catch { throw "Reprise en échec : $_. Intervention nécessaire." }
+                throw "Activation en échec : $failure. Images initiales réactivées ; Git et données non restaurés."
             }
             Write-Output 'Images locales appliquées. Aucune migration automatique.'
         }
@@ -356,47 +444,13 @@ try {
                 if ($LASTEXITCODE) { throw 'Arrêt impossible.' }
                 & "$PSScriptRoot\demarrer.ps1"
                 if ($LASTEXITCODE) { throw 'Redémarrage du site impossible.' }
-                Start-DevNode
             } else { docker @compose restart @services }
         }
-        'node-start' { Start-DevNode }
-        'node-stop' { docker @compose stop node }
-        'node-restart' {
-            docker @compose stop node
-            if ($LASTEXITCODE) { throw 'Arrêt de Vite impossible.' }
-            Start-DevNode
-        }
-        'node-debug' {
-            docker @compose stop node
-            if ($LASTEXITCODE) { throw 'Arrêt de Vite impossible.' }
-            Write-Host 'Vite en mode debug (Ctrl+C pour quitter, puis node start pour revenir au mode normal).'
-            docker @compose run --rm --service-ports --no-deps node sh -ec 'for dir in /src /src/public /src/node_modules /pnpm/store; do [ -d $dir ] && [ -w $dir ] && [ -x $dir ] || { echo Node-permission-insuffisante:$dir >&2; exit 1; }; done; rm -f public/hot; pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store; exec pnpm dev --host 0.0.0.0 --strictPort --debug'
-        }
-        'node-status' { docker @compose ps -a node }
-        'node-rebuild' { docker @compose up -d --build --force-recreate --wait node }
-        'node-version' {
-            docker @compose exec -T node node --version
-            if ($LASTEXITCODE) { throw 'Node indisponible.' }
-            docker @compose exec -T node pnpm --version
-        }
-        'node-install' { docker @compose exec -T node pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store }
-        'node-update' { docker @compose exec -T node pnpm update --ignore-scripts --store-dir=/pnpm/store }
-        'node-outdated' { docker @compose exec -T node pnpm outdated }
-        'node-build' { docker @compose exec -T node pnpm build }
-        'node-audit' { docker @compose exec -T node pnpm audit }
-        'node-shell' { docker @compose exec node sh }
-        'node-logs' { docker @compose logs --tail=100 -f node }
-        'composer-version' { Invoke-ComposerTool --version }
-        'composer-install' { Invoke-ComposerTool install --no-interaction --no-plugins --no-scripts --prefer-dist }
-        'composer-update' { Invoke-ComposerTool update --no-interaction --no-plugins --no-scripts --prefer-dist }
-        'composer-outdated' { Invoke-ComposerTool outdated --locked }
-        'composer-audit' { Invoke-ComposerTool audit --locked }
-        'composer-shell' { docker @compose run --rm --no-deps --entrypoint sh composer -i }
         'status' { docker @compose --profile worker --profile scheduler ps }
         'logs' { docker @compose --profile worker --profile scheduler logs --tail=100 }
         { $_ -in 'worker','scheduler' } {
             if ($isLocal) { & "$PSScriptRoot\demarrer-taches.ps1" -Service $Action }
-            else { docker @compose --profile $Action up -d --no-build $Action }
+            else { docker @compose --profile $Action up -d --no-build --pull never $Action }
         }
         { $_ -in 'stop-worker','stop-scheduler' } {
             $service = $Action.Substring(5)

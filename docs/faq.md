@@ -20,7 +20,7 @@ Les exemples de développement utilisent PowerShell depuis la racine du dépôt.
 
 ### Quels outils dois-je installer sur mon poste ?
 
-Pour [installer le site en développement](../README.md#installer-en-développement), utiliser Git pour Windows, PowerShell et Docker Desktop en mode Linux. Docker construit les images à partir des versions verrouillées.
+Pour [installer le site en développement](../README.md#installer-en-développement), utiliser Git pour Windows, PowerShell et Docker Desktop en mode Linux. GitHub construit les images à partir des versions verrouillées ; le poste les télécharge depuis GHCR.
 
 Pour **changer les dépendances**, les exemples ci-dessous utilisent aussi les outils suivants sur le poste ou dans un environnement de développement compatible ayant accès en écriture à `code/`.
 
@@ -30,7 +30,7 @@ Pour **changer les dépendances**, les exemples ci-dessous utilisent aussi les o
 | Ajouter un paquet PHP ou mettre Laravel à jour | Composer 2 et PHP 8.6 avec les extensions du [projet](../code/composer.json) |
 | Exécuter Artisan sur le site démarré | Le lanceur PowerShell suffit |
 
-En développement, les lanceurs proposent `jdgenest node` et `jdgenest composer` avec leurs sous-commandes ; consulter `jdgenest help`. Il n'existe pas de commande racine `jdgenest npm` ou `jdgenest pnpm`. Les outils dans le tableau restent nécessaires pour les exemples exécutés directement sur le poste.
+Les lanceurs proposent des conteneurs d'outillage Node et Composer en développement. Leurs images sont publiées par GitHub ; les dépendances de test utilisent des volumes dédiés. Voir [développement](development.md#outils-interactifs-isolés).
 
 ### Le projet est déjà installé. Comment reprendre ?
 
@@ -171,12 +171,11 @@ Une sauvegarde complète contient `database.sql.gz`, `images.tar.gz`, `storage.t
 (cd /chemin/sauvegarde && sha256sum -c SHA256SUMS)
 ```
 
-Préparer les images compatibles avant la restauration (construction locale ci-dessous ; pour GHCR, suivre le guide de déploiement et récupérer les images de la révision compatible).
+Préparer les images GHCR de la révision compatible avant la restauration, selon le guide de déploiement.
 
 ```bash
 jdgenest config /etc/jdgenest/site.prod.defaults
 jdgenest init --check /etc/jdgenest/site.prod.defaults
-jdgenest build /etc/jdgenest/site.prod.defaults
 jdgenest restore --env-file /etc/jdgenest/site.prod.defaults --all /chemin/sauvegarde
 ```
 
@@ -340,7 +339,7 @@ jdgenest update /etc/jdgenest/site.prod.defaults
 jdgenest doctor /etc/jdgenest/site.prod.defaults
 ```
 
-La version de `release.sh` examinée construit ou récupère les deux images, sauvegarde avant activation si configuré, recrée site/web et les traitements actifs sans redémarrer leurs dépendances, puis vérifie la santé. Elle ne lance pas les migrations. Prévoir une fenêtre de maintenance pour les changements incompatibles de schéma. Une mise à jour normale utilise le cache ; `--full` force une reconstruction locale avec pull et sans cache. `--assets` et `--composer` sont réservés au mode local. En GHCR, utiliser les images publiées de la révision et de l'architecture compatibles.
+Le lanceur récupère les deux images publiées, sauvegarde avant activation si configuré, recrée site/web et les traitements actifs sans redémarrer leurs dépendances, puis vérifie la santé. Il ne lance pas les migrations. Prévoir une fenêtre de maintenance pour les changements incompatibles de schéma et utiliser les images publiées de la révision et de l'architecture compatibles.
 
 `JDGENEST_BACKUP_DIR` doit être absolu, existant, accessible en écriture, hors dépôt et non symbolique. Garder le dépôt propre : si une correction locale bloque update, examiner `git status --short` et `git diff`, intégrer la correction dans le dépôt de développement et la publier. Ne pas effacer les changements avec reset --hard.
 
@@ -414,14 +413,13 @@ Les [entrées Vite](../code/vite.config.js) séparent le site public de l’admi
 | Site | `code/resources/js/app.js` | `code/resources/sass/app.scss` |
 | Administration | `code/resources/js/admin/app.js` | `code/resources/sass/admin/app.scss` |
 
-Après modification, exécuter depuis la racine les deux commandes suivantes. Elles fonctionnent avec des modifications locales non commitées.
+Pour voir les modifications pendant le développement, démarrer Vite depuis la racine :
 
 ```powershell
-.\jdgenest.ps1 build
-.\jdgenest.ps1 start
+.\jdgenest.ps1 node start
 ```
 
-Vérifier la page concernée et actualiser avec Ctrl+F5 si le navigateur garde l’ancienne version. Les fichiers dans `public/build` sont générés. Modifier uniquement les sources.
+Vérifier la page concernée, puis arrêter Vite avec `node stop`. Les assets distribués sont compilés par GitHub après publication sur `dev`. Les fichiers dans `public/build` sont générés ; modifier uniquement les sources.
 
 ## Intelligence artificielle
 
@@ -493,7 +491,7 @@ composer validate
 Pop-Location
 ```
 
-Vérifier les changements de `code/composer.json` et `code/composer.lock`, puis lancer `build` et `start`. L’option `--no-install` laisse Docker installer les versions verrouillées. Pour retirer le paquet, utiliser `composer remove league/commonmark --no-install --no-scripts` depuis `code/`.
+Vérifier les changements de `code/composer.json` et `code/composer.lock`, puis publier la révision et actualiser les images après la réussite de GitHub Actions. L’option `--no-install` laisse la CI installer les versions verrouillées. Pour retirer le paquet, utiliser `composer remove league/commonmark --no-install --no-scripts` depuis `code/`.
 
 ### Pourquoi une bibliothèque fonctionne-t-elle sur le poste mais pas dans Docker ?
 
@@ -514,15 +512,14 @@ composer update laravel/framework --with-all-dependencies --dry-run --no-scripts
 Pop-Location
 ```
 
-Si les changements proposés conviennent, mettre à jour le fichier de verrouillage, puis reconstruire.
+Si les changements proposés conviennent, mettre à jour le fichier de verrouillage, publier la révision et attendre la construction GitHub avant d'actualiser les images.
 
 ```powershell
 Push-Location code
 composer update laravel/framework --with-all-dependencies --no-install --no-scripts
 composer validate
 Pop-Location
-.\jdgenest.ps1 build
-.\jdgenest.ps1 start
+.\jdgenest.ps1 update
 .\jdgenest.ps1 artisan --version
 ```
 
@@ -571,8 +568,7 @@ Cet exemple crée des notes indépendantes. Pour relier chaque note à un articl
 Les migrations sont copiées dans l’image. Reconstruire et vérifier la cible avant tout changement de données.
 
 ```powershell
-.\jdgenest.ps1 build
-.\jdgenest.ps1 start
+.\jdgenest.ps1 update
 .\jdgenest.ps1 artisan migrate:status
 .\jdgenest.ps1 artisan migrate --pretend
 ```
@@ -595,9 +591,9 @@ Prévoir la méthode `down()` et examiner les conséquences avant de l’exécut
 
 ### Que faire après avoir changé du JS, du CSS, Composer ou Laravel ?
 
-1. Vérifier les fichiers sources, les manifestes et les verrouillages modifiés. Reconstruire et tester localement.
-2. Après revue et publication sur `main`, attendre le succès des deux images ARM64 si le serveur utilise GHCR.
+1. Vérifier les fichiers sources, les manifestes et les verrouillages modifiés, puis lancer les tests adaptés.
+2. Après revue et publication sur `main`, attendre le succès des images multiplateformes dans GHCR.
 3. Depuis le serveur, comparer la révision avec `bash jdgenest.sh update --check /etc/jdgenest/site.prod.defaults`. Examiner les migrations et préparer la fenêtre sans écriture.
 4. Après autorisation, suivre le [guide de mise à jour](deployment.md#mise-à-jour-des-images). Les migrations et la restauration des données restent des opérations séparées.
 
-Avec GHCR, le serveur récupère les images compilées. En construction locale, les options `update --assets` et `update --composer` forcent une étape particulière. Pour compiler du travail local non commité, utiliser `build` puis `start`.
+Le serveur récupère les images compilées sur GHCR. En développement, Vite peut servir les modifications frontend locales avant leur publication.

@@ -170,6 +170,11 @@ if [[ ${1:-} == artisan ]]; then
         -f "$override"
     )
 
+    if [[ ${JDGENEST_DEV_VENDOR:-0} == 1 ]]; then
+        [[ $mode == dev ]] || { echo 'JDGENEST_DEV_VENDOR est réservé au développement.' >&2; exit 64; }
+        compose+=(-f "$root/environnement/dev-vendor.yml")
+    fi
+
     # Gestion des secrets
     source "$root/environnement/scripts/secret-mode.sh"
 
@@ -192,6 +197,14 @@ if [[ ${1:-} == artisan ]]; then
     [[ $container_id =~ ^[a-f0-9]{12,64}$ ]] || { echo 'Un conteneur site actif unique est requis.' >&2; exit 1; }
     actual_hash=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.config-hash"}}' "$container_id")
     [[ $actual_hash == "$expected_hash" ]] || { echo 'La configuration du site actif diffère du fichier sélectionné. Vérifier la cible et appliquer la configuration avant Artisan.' >&2; exit 1; }
+
+    if [[ ${JDGENEST_DEV_VENDOR:-0} == 1 ]]; then
+        expected_lock=$(sha256sum "$root/code/composer.lock" | cut -d ' ' -f 1)
+        actual_lock=$("${compose[@]}" exec -T site sh -c 'test -r /srv/site/vendor/autoload.php && cat /srv/site/vendor/.jdgenest-lock.sha256') || {
+            echo 'Vendor de développement non initialisé : utiliser composer install.' >&2; exit 1;
+        }
+        [[ $actual_lock == "$expected_lock" ]] || { echo 'Vendor et composer.lock divergent : utiliser composer install.' >&2; exit 1; }
+    fi
 
     # Terminal interactif ou automatisation
     tty_args=()

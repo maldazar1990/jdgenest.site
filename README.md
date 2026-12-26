@@ -6,11 +6,11 @@ Site personnel et blogue de Jean-Daniel Genest. Le site public présente les art
 
 [Développement Windows](#installer-en-développement) · [Laravel](#développer-avec-laravel) · [Production Linux](#installer-en-production) · [Commandes](#commandes-principales) · [Documentation](docs/README.md)
 
-L’application [Laravel 13](code) utilise Blade et Livewire 3. Nginx sert les fichiers et transmet les requêtes PHP à PHP-FPM. MariaDB conserve les données et Redis gère le cache. Docker construit les images avec Composer pour PHP et pnpm/Vite pour le JavaScript et le Sass.
+L’application [Laravel 13](code) utilise Blade et Livewire 3. Nginx sert les fichiers et transmet les requêtes PHP à PHP-FPM. MariaDB conserve les données et Redis gère le cache. GitHub Actions construit les images avec Composer et pnpm/Vite, puis les publie dans GHCR.
 
 ## Installer en développement
 
-Sur Windows, prévoir **Git pour Windows avec Git Bash**, **PowerShell**, **Docker Desktop en mode conteneurs Linux** avec Compose et Buildx, un éditeur et un navigateur. L’assistant utilise OpenSSL pour générer les secrets. PHP, Composer, Node.js et pnpm sont fournis par la construction Docker.
+Sur Windows, prévoir **Git pour Windows avec Git Bash**, **PowerShell**, **Docker Desktop en mode conteneurs Linux** avec Compose, un éditeur et un navigateur. L’assistant utilise OpenSSL pour générer les secrets. Les images doivent être publiées sur GHCR pour la révision utilisée.
 
 Après avoir cloné le dépôt, ouvrir PowerShell à la racine, là où se trouve `jdgenest.ps1`. Les commandes ci-dessous fonctionnent sans installer de raccourci.
 
@@ -34,7 +34,7 @@ SESSION_DOMAIN=null
 
 Le domaine de session doit correspondre au site ouvert. Avec `null`, le navigateur associe le cookie à l’hôte local. Conserver les cookies sécurisés en production.
 
-**3. Construire et démarrer**
+**3. Télécharger et démarrer**
 
 ```powershell
 .\jdgenest.ps1 init --check
@@ -53,24 +53,24 @@ Modifier les sources dans [code/](code) et lancer les commandes depuis la racine
 |---|---|---|
 | Une route ou un contrôleur | [Routes](code/routes/web.php) et [contrôleurs](code/app/Http/Controllers) | Recharger la page |
 | Une vue ou un composant | [Blade](code/resources/views) et [Livewire](code/app/Http/Livewire) | Recharger la page |
-| Du JavaScript ou du Sass | [JS](code/resources/js) et [Sass](code/resources/sass) | Lancer `build`, puis `start` |
-| Une dépendance ou une migration | [Application](code) et [migrations](code/database/migrations) | Reconstruire puis vérifier le schéma séparément |
+| Du JavaScript ou du Sass | [JS](code/resources/js) et [Sass](code/resources/sass) | Lancer `node start` pour Vite, ou utiliser les images publiées |
+| Une dépendance PHP | [Application](code) | Tester avec le volume Composer de développement, puis publier |
+| Une migration | [Migrations](code/database/migrations) | Publier l'image et vérifier le schéma séparément |
 
-Pour compiler les modifications locales, même si elles ne sont pas encore commitées, puis les afficher dans le navigateur, exécuter ces deux commandes.
+Après publication de la révision de développement, actualiser les images :
 
 ```powershell
-.\jdgenest.ps1 build
-.\jdgenest.ps1 start
+.\jdgenest.ps1 update
 ```
 
 Pour explorer Laravel dans le conteneur actif, essayer `.\jdgenest.ps1 artisan route:list`. Voir le [guide de développement](docs/development.md) pour suivre une requête, utiliser Artisan et tester sans toucher aux données existantes.
 
 ## Installer en production
 
-Sur un serveur Linux, prévoir Git, Bash, Docker avec Compose et Buildx, OpenSSL pour les nouveaux secrets et un accès au registre si les images sont privées. Les images GitHub Actions ciblent **Linux ARM64**. Exécuter les commandes depuis un clone de la révision retenue.
+Sur un serveur Linux, prévoir Git, Bash, Docker avec Compose, OpenSSL pour les nouveaux secrets et un accès au registre si les images sont privées. Les images GitHub Actions ciblent **Linux ARM64 et AMD64**. Exécuter les commandes depuis un clone de la révision retenue.
 
 1. Copier le [modèle serveur](environnement/config/production.example) hors du dépôt dans un emplacement privé, par exemple `/etc/jdgenest/site.defaults`. Adapter le domaine HTTPS, `STACK_NAME`, `RELEASE`, `SECRET_DIR` et `JDGENEST_BACKUP_DIR`. Préparer le dossier de sauvegarde.
-2. Pour éviter de compiler sur le Raspberry Pi, renseigner `JDGENEST_GHCR` après publication des deux images du commit. Si le champ est absent, Docker construit les images sur le serveur.
+2. Renseigner `JDGENEST_GHCR` après publication des deux images du commit. Le lanceur refuse une installation sans registre configuré.
 3. Sur une **installation neuve uniquement**, avec un dossier de secrets encore inexistant, exécuter les commandes suivantes. Pour une reprise, [importer les secrets originaux](docs/secrets.md) et utiliser `init --migration` à la place de `init --fresh`.
 
 ```bash
@@ -95,7 +95,6 @@ Pour les actions du tableau, remplacer `ACTION` dans `.\jdgenest.ps1 ACTION` en 
 | `start` / `stop` | Démarrer ou arrêter l’environnement |
 | `status` / `doctor` | Voir les services ou tester leurs connexions |
 | `permissions fix` | Proposer une correction limitée de volumes Docker identifiés |
-| `build` | Reconstruire les images locales sans démarrer |
 | `apply` | Appliquer les paramètres avec les images disponibles |
 | `update --check` | Comparer la branche avec sa branche distante sans déployer |
 

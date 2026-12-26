@@ -2,10 +2,6 @@ services:
   site:
     image: jdgenest-site:${RELEASE:-prod}
 
-    build:
-      args:
-        INSTALL_DEV: "false"
-
     restart: ${JDGENEST_RESTART_POLICY:-unless-stopped}
 
     security_opt:
@@ -28,10 +24,6 @@ services:
 
   web:
     image: jdgenest-web:${RELEASE:-prod}
-
-    build:
-      args:
-        INSTALL_DEV: "false"
 
     restart: ${JDGENEST_RESTART_POLICY:-unless-stopped}
 

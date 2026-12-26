@@ -131,14 +131,15 @@ exit $LASTEXITCODE
     $stale = Invoke-Scenario (@('artisan', '--env-file', $explicitDev) + $artisanArgs) '0' 0 '1'
     Assert-True ($stale.Exit -ne 0 -and $stale.Docker.Count -eq 0) 'Configuration divergente acceptee.'
     $devHelp = Invoke-Scenario @('help', $explicitDev) '0' 0
-    Assert-True ($devHelp.Exit -eq 0 -and $devHelp.Stdout -match 'node start' -and $devHelp.Stdout -match 'composer version') 'Aide DEV incomplete.'
+    Assert-True ($devHelp.Exit -eq 0 -and $devHelp.Stdout -match 'images publi' -and $devHelp.Stdout -match 'GitHub') 'Aide DEV incomplete.'
     $prodHelp = Invoke-Scenario @('help', $explicitProd) '0' 0
-    Assert-True ($prodHelp.Exit -eq 0 -and $prodHelp.Stdout -notmatch 'node start') 'Aide DEV affichee en production.'
+    Assert-True ($prodHelp.Exit -eq 0 -and $prodHelp.Stdout -notmatch 'DÉVELOPPEMENT AVEC IMAGES PUBLIÉES') 'Aide DEV affichee en production.'
     $debug = Invoke-Scenario @('node', 'debug', $explicitDev) '0' 0
-    Assert-True ($debug.Exit -eq 0 -and $debug.Docker -contains '--service-ports') 'Node debug indisponible.'
-    Assert-True (([string]$debug.Docker[-1]).Contains('Node-permission-insuffisante')) 'Controle Node debug absent.'
+    Assert-True ($debug.Exit -ne 0 -and $debug.Docker.Count -eq 0) 'Node debug doit etre refuse sans appel Docker.'
     $composer = Invoke-Scenario @('composer', 'version', $explicitDev) '0' 0
-    Assert-True ($composer.Exit -eq 0 -and $composer.Docker -contains 'composer' -and $composer.Docker -contains '--version') 'Commande Composer incorrecte.'
+    Assert-True ($composer.Exit -ne 0 -and $composer.Docker.Count -eq 0) 'Composer doit etre refuse sans appel Docker.'
+    $build = Invoke-Scenario @('build', $explicitDev) '0' 0
+    Assert-True ($build.Exit -ne 0 -and $build.Docker.Count -eq 0) 'Build local accepte.'
     $prodNode = Invoke-Scenario @('node', 'version', $explicitProd) '0' 0
     Assert-True ($prodNode.Exit -ne 0 -and $prodNode.Docker.Count -eq 0) 'Node accepte en production.'
     if ($InteractiveProbe) {

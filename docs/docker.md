@@ -25,7 +25,7 @@ Docker Desktop en mode Linux est requis :
 .\jdgenest.ps1 status
 ```
 
-Après modification du Dockerfile ou des fichiers intégrés aux images, utiliser `build`, puis `start` sur la cible de développement autorisée. Le code PHP et les fichiers publics montés pour PHP et Nginx sont en lecture seule ; Node et Composer montent le code en écriture pour leurs tâches de développement. Conserver `code/public/images/.gitkeep` dans Git garantit la présence du point de montage des images ; les images elles-mêmes restent ignorées. Voir [développement](development.md).
+Après modification du Dockerfile ou des fichiers intégrés aux images, attendre leur publication sur GitHub puis actualiser les images avec le lanceur. Les sources PHP et Blade montées en développement sont en lecture seule ; les assets publics proviennent des images publiées ou de Vite en mode interactif. Les outils Node et Composer utilisent des images publiées et des volumes de développement distincts. Conserver `code/public/images/.gitkeep` dans Git garantit la présence du point de montage des images ; les images elles-mêmes restent ignorées. Voir [développement](development.md).
 
 ## Services et données
 

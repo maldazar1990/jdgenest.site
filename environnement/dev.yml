@@ -1,68 +1,60 @@
 services:
   site:
-    build:
-      context: .
-      dockerfile: environnement/Dockerfile
-      target: site
-      args:
-        INSTALL_DEV: "true"
-
     environment:
       APP_ENV: "local"
       APP_DEBUG: "true"
       FIREWALL_ENABLED: "false"
       LOG_CHANNEL: "stderr"
       MAIL_MAILER: ${MAIL_MAILER:-${SITE_MAILER:-array}}
+      VITE_HOT_FILE: /srv/site/vite-hot/hot
 
     volumes:
       - ./code/app:/srv/site/app:ro
       - ./code/config:/srv/site/config:ro
       - ./code/routes:/srv/site/routes:ro
       - ./code/resources/views:/srv/site/resources/views:ro
-      - ./code/public:/srv/site/public:ro
       - ./environnement/config/dev.ini:/usr/local/etc/php/conf.d/zzz-dev.ini:ro
+      - vite_hot:/srv/site/vite-hot:ro
 
   web:
-    build:
-      args:
-        INSTALL_DEV: "true"
-
     ports: !override
       - "127.0.0.1:8000:8080"
 
     volumes:
-      - ./code/public:/srv/site/public:ro
       - ./environnement/config/nginx.dev.conf:/etc/nginx/conf.d/default.conf:ro
 
   node:
-    build:
-      context: .
-      dockerfile: environnement/Dockerfile
-      target: node-dev
-
+    image: jdgenest-node:dev
+    profiles: ["tools"]
     init: true
     user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
     working_dir: /src
     environment:
       NODE_ENV: development
       APP_URL: http://localhost:8000
+      VITE_HOT_FILE: /vite/hot
     volumes:
-      - ./code:/src
-      - node_modules:/src/node_modules
-      - pnpm_store:/pnpm/store
+      - ./code/package.json:/src/package.json
+      - ./code/pnpm-lock.yaml:/src/pnpm-lock.yaml
+      - ./code/pnpm-workspace.yaml:/src/pnpm-workspace.yaml:ro
+      - ./code/vite.config.js:/src/vite.config.js:ro
+      - ./code/resources:/src/resources:ro
+      - dev_node_modules:/src/node_modules
+      - dev_pnpm_store:/pnpm/store
+      - vite_hot:/vite
     ports:
       - "127.0.0.1:5173:5173"
     command:
       - sh
       - -ec
       - |
-        for dir in /src /src/public /src/node_modules /pnpm/store; do
+        for dir in /src /src/node_modules /pnpm/store /vite; do
           if [ ! -d "$$dir" ] || [ ! -w "$$dir" ] || [ ! -x "$$dir" ]; then
             echo "Node: écriture et traversée requises pour UID:GID $$(id -u):$$(id -g) : $$dir" >&2
             exit 1
           fi
         done
-        rm -f public/hot
+        rm -f /vite/hot
         pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store
         exec pnpm dev --host 0.0.0.0 --strictPort
     healthcheck:
@@ -73,11 +65,7 @@ services:
       start_period: 120s
 
   composer:
-    build:
-      context: .
-      dockerfile: environnement/Dockerfile
-      target: composer-dev
-
+    image: jdgenest-composer:dev
     profiles: ["tools"]
     user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
     working_dir: /srv/site
@@ -87,12 +75,17 @@ services:
       COMPOSER_CACHE_DIR: /tmp/composer-cache
       COMPOSER_HOME: /tmp/composer-cache/home
     volumes:
-      - ./code:/srv/site
-      - composer_vendor:/srv/site/vendor
-      - composer_cache:/tmp/composer-cache
+      - ./code/composer.json:/srv/site/composer.json
+      - ./code/composer.lock:/srv/site/composer.lock
+      - ./code/app:/srv/site/app:ro
+      - ./code/database:/srv/site/database:ro
+      - ./code/tests:/srv/site/tests:ro
+      - dev_vendor:/srv/site/vendor
+      - dev_composer_cache:/tmp/composer-cache
 
 volumes:
-  node_modules:
-  pnpm_store:
-  composer_vendor:
-  composer_cache:
+  dev_node_modules:
+  dev_pnpm_store:
+  dev_vendor:
+  dev_composer_cache:
+  vite_hot:

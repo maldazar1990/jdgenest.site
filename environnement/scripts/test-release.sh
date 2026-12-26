@@ -19,6 +19,8 @@ candidate_web="sha256:$(printf '4%.0s' {1..64})"
 sha=$(printf 'a%.0s' {1..40})
 registry_setting=ghcr.io/example/test
 backup_setting="$fixture/backups"
+mock_platform=linux/arm64
+mock_environment=production
 action=update
 option=
 git() {
@@ -33,22 +35,24 @@ docker() {
     echo "docker $*" >> "$LOG"
     case "$*" in
         'ps -a --format '*) echo "${OWNER:-}" ;;
-        'compose config --environment') printf 'RELEASE=test\nJDGENEST_GHCR=%s\nJDGENEST_BACKUP_DIR=%s\n' "$registry_setting" "$backup_setting" ;;
+        'compose config --environment') printf 'SITE_ENV=%s\nRELEASE=test\nJDGENEST_GHCR=%s\nJDGENEST_BACKUP_DIR=%s\n' "$mock_environment" "$registry_setting" "$backup_setting" ;;
         'compose config') echo 'name: synthetic' ;;
         *'ps --status running --services') echo worker ;;
         'compose ps -q '*) echo "$4" ;;
         'inspect --format '{{*site) echo "$old_site" ;;
         'inspect --format '{{*web) echo "$old_web" ;;
-        'image inspect '*Architecture*) echo "linux/arm64 ${LABEL:-$sha}" ;;
+        'info --format '*) echo "$mock_platform" ;;
+        'image inspect '*Architecture*) echo "${IMAGE_PLATFORM:-$mock_platform} ${LABEL:-$sha}" ;;
         'image inspect '*'-site:'*) echo "$candidate_site" ;;
         'image inspect '*'-web:'*) echo "$candidate_web" ;;
+        'image inspect '*'-node:'*) echo "$candidate_site" ;;
+        'image inspect '*'-composer:'*) echo "$candidate_web" ;;
+        'pull '*web*) [[ ${FAIL_WEB_PULL:-0} != 1 ]] ;;
+        'pull '*node*) [[ ${FAIL_NODE_PULL:-0} != 1 ]] ;;
         'image inspect '*|pull*|'image tag '*|*'config --quiet'|*' up -d '*) ;;
         *'exec -T site '*)
             if [[ -f $fixture/fail ]]; then rm "$fixture/fail"; return 1; fi ;;
         *'exec -T web '*) ;;
-        'buildx build '*)
-            while [[ $1 != --iidfile ]]; do shift; done
-            case $2 in */site) echo "$candidate_site" > "$2" ;; */web) echo "$candidate_web" > "$2" ;; esac ;;
         *) echo "Commande inattendue : $*" >&2; return 99 ;;
     esac
 }
@@ -93,13 +97,36 @@ run 1
 grep -q "image tag $old_site jdgenest-site:test" "$LOG"
 if grep -q 'git merge --ff-only' "$LOG"; then exit 1; fi
 registry_setting=
-for option in '' --assets --composer --full; do
-    run 0
-    case $option in
-        --assets) grep -q -- '--no-cache-filter assets' "$LOG" ;;
-        --composer) grep -q -- '--no-cache-filter deps' "$LOG" ;;
-        --full) grep -q -- '--pull --no-cache' "$LOG" ;;
-        '') if grep -q -- '--no-cache' "$LOG"; then exit 1; fi ;;
-    esac
-done
+run 1
+if grep -q 'image tag' "$LOG"; then exit 1; fi
+registry_setting=ghcr.io/example/test
+mock_platform=linux/amd64
+run 0
+grep -q 'pull --platform linux/amd64' "$LOG"
+mock_platform=linux/arm/v7
+run 1
+if grep -q 'pull\|image tag' "$LOG"; then exit 1; fi
+mock_platform=linux/arm64
+IMAGE_PLATFORM=linux/amd64 run 1
+if grep -q 'image tag' "$LOG"; then exit 1; fi
+FAIL_WEB_PULL=1 run 1
+if grep -q 'image tag' "$LOG"; then exit 1; fi
+mock_environment=local
+run 0
+grep -q -- "-site:dev-$sha" "$LOG"
+grep -q -- "-node:dev-$sha" "$LOG"
+grep -q -- "-composer:dev-$sha" "$LOG"
+grep -q 'jdgenest-node:dev' "$LOG"
+if grep -q 'buildx\| compose build\|--build ' "$LOG"; then exit 1; fi
+FAIL_NODE_PULL=1 run 1
+if grep -q 'image tag' "$LOG"; then exit 1; fi
+action=install
+run 0
+grep -q -- "-web:dev-$sha" "$LOG"
+grep -q "image tag $candidate_site jdgenest-site:test" "$LOG"
+FAIL_WEB_PULL=1 run 1
+if grep -q 'image tag' "$LOG"; then exit 1; fi
+registry_setting=
+run 1
+if grep -q 'pull\|image tag' "$LOG"; then exit 1; fi
 echo OK

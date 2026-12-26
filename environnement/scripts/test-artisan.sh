@@ -20,8 +20,11 @@ if [[ ${1:-} == inspect ]]; then
     if [[ ${MOCK_BADHASH:-0} == 1 ]]; then printf '%064d\n' 0; else printf '%s\n' "$hash"; fi
     exit 0
 fi
+if [[ ${1:-} == volume && ${2:-} == ls ]]; then printf '%s\n' "${MOCK_VENDOR_VOLUME:-}"; exit 0; fi
+if [[ ${1:-} == ps && ${2:-} == -q ]]; then printf '%s\n' "${MOCK_VOLUME_USERS:-}"; exit 0; fi
 case " $* " in
     *' config --hash site '*) printf 'site %s\n' "$hash"; exit 0 ;;
+    *' config '*) printf 'name: synthetic\n'; exit 0 ;;
     *' ps -q site '*) printf '%064d\n' 1; exit 0 ;;
 esac
 printf '%s\0' "$@" > "$MOCK_ARGS"
@@ -127,11 +130,15 @@ bash "$project/jdgenest.sh" node debug "$settings" > "$fixture/stdout" 2> "$fixt
 mapfile -d '' -t actual < "$MOCK_ARGS"
 assert_contains node
 assert_contains --service-ports
-[[ ${actual[-1]} == *'Node-permission-insuffisante'* && ${actual[-1]} == *'--debug'* ]] || { echo 'Node debug incomplet.' >&2; exit 1; }
+[[ ${actual[-1]} == *'--debug'* && ${actual[-1]} == *'--frozen-lockfile'* ]] || { echo 'Node debug incomplet.' >&2; exit 1; }
 bash "$project/jdgenest.sh" composer version "$settings" > "$fixture/stdout" 2> "$fixture/stderr"
 mapfile -d '' -t actual < "$MOCK_ARGS"
 assert_contains composer
 assert_contains --version
+export MOCK_VENDOR_VOLUME=synthetic_dev_vendor MOCK_VOLUME_USERS=synthetic_running
+if bash "$project/jdgenest.sh" composer install "$settings" > "$fixture/stdout" 2> "$fixture/stderr"; then echo 'Composer accepté avec vendor utilisé.' >&2; exit 1; fi
+grep -q 'volume vendor DEV est utilisé' "$fixture/stderr"
+unset MOCK_VENDOR_VOLUME MOCK_VOLUME_USERS
 printf 'SITE_ENV=production\nSECRET_MODE=file\n' > "$settings"
 bash "$project/jdgenest.sh" help "$settings" > "$fixture/help"
 if grep -q 'node start' "$fixture/help"; then echo 'Aide DEV affichée en production.' >&2; exit 1; fi
