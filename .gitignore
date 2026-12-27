@@ -84,7 +84,6 @@ Homestead.json
 _ide_helper.*
 _ide_helper_models.*
 .phpstorm.meta.*
-.vscode
 identifier.sqlite
 .cache.json
 

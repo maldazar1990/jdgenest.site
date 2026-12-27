@@ -50,6 +50,14 @@ Pour tester ces dépendances dans Laravel, activer explicitement le profil de vo
 
 Sous Bash en profil de développement, utiliser les mêmes actions avec `task`.
 
+## Exécuter et déboguer avec VS Code
+
+Ouvrir la racine du dépôt dans VS Code avec Docker Desktop démarré. Dans **Terminal > Exécuter la tâche**, lancer **Site : démarrer**, puis **Vite : démarrer** pour servir les sources JavaScript et Sass locales. Les tâches appellent les mêmes commandes `task start` et `task node -- start` que le terminal ; elles peuvent démarrer des services et créer les ressources prévues par ces commandes. **Site : état** permet de vérifier les services ; **Vite : arrêter** arrête Vite à la fin de la session.
+
+Dans **Exécuter et déboguer**, choisir **Site local : JavaScript (Chrome)** ou **Site local : JavaScript (Edge)**, puis appuyer sur F5. Le navigateur s'ouvre sur `http://localhost:8000` ; placer les points d'arrêt dans `code/resources/js`. Vite fournit les sources en développement. Sans Vite, les assets de l'image publiée sont utilisés et les points d'arrêt dans les sources peuvent ne pas correspondre aux changements locaux. Les sessions VS Code ne démarrent pas automatiquement les services.
+
+Ces configurations déboguent le JavaScript côté navigateur. L'image PHP actuelle ne contient pas Xdebug : elles ne permettent donc pas de placer des points d'arrêt PHP ou Blade. Les extensions PHP de l'éditeur peuvent fournir de l'aide à la saisie, mais ne changent pas cette limite.
+
 ## Utiliser Artisan
 
 Le lanceur vérifie la configuration et les permissions du conteneur actif, puis charge les secrets déjà montés. Il n'actualise pas les variables d'un conteneur après une modification de `.env` et ne modifie aucun cache automatiquement. Depuis la racine du dépôt, choisir la commande adaptée.
