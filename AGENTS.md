@@ -6,7 +6,7 @@ Respecter les conventions et les modifications existantes. Tenir compte de la ca
 
 ## Repères pour les agents
 
-- Commencer par [l’index](docs/README.md) et le guide pertinent. La [FAQ](docs/faq.md) contient aussi des exemples à implémenter. Confirmer le comportement dans les [sources du projet](docs/ai.md) avant d’agir.
+- Commencer par [l’index](docs/README.md) et le guide pertinent. La [FAQ](https://github.com/maldazar1990/jdgenest.site/wiki/FAQ-developpement) contient aussi des exemples à implémenter. Confirmer le comportement dans les [sources du projet](docs/ai.md) avant d’agir.
 - Distinguer le profil Windows local du profil serveur. Pour un contrôle, privilégier `config`, `init --check` et `status`. Les commandes `init`, `install`, `start` et `apply` peuvent créer des fichiers de secrets.
 - Les images et assets sont compilés dans GitHub Actions ; attendre la publication GHCR de la révision avant `install` ou `update`. Les modifications PHP et Blade montées en développement restent locales. La commande `update` synchronise Git et peut remplacer les images actives. Même `update --check` contacte le dépôt distant.
 - `.env.example` décrit la configuration racine : les noms de volumes existants restent utilisés par défaut. Les chemins `*_MOUNT_SOURCE`, le disque Linux et l'UUID ne déplacent aucune donnée ; vérifier la cible avant toute bascule.

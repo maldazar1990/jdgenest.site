@@ -8,7 +8,7 @@
 
 | Objectif | Guide |
 |---|---|
-| Ajouter une IA, une dépendance, une table ou mettre Laravel à jour | [FAQ du développeur](faq.md) |
+| Ajouter une IA, une dépendance, une table ou mettre Laravel à jour | [FAQ du développeur](https://github.com/maldazar1990/jdgenest.site/wiki/FAQ-developpement) |
 | Modifier une page, compiler les styles ou utiliser Artisan | [Développer avec Laravel](development.md) |
 | Trouver une commande Windows ou Linux | [Commandes du projet](commandes.md) |
 | Créer ou récupérer les identifiants Docker | [Assistant des secrets](secrets.md) |

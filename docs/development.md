@@ -1,6 +1,6 @@
 # Développer avec Laravel sous Windows
 
-Consulter la [FAQ du développeur](faq.md) pour ajouter une bibliothèque, configurer une IA, modifier le schéma ou mettre Laravel à jour.
+Consulter la [FAQ du développeur](https://github.com/maldazar1990/jdgenest.site/wiki/FAQ-developpement) pour ajouter une bibliothèque, configurer une IA, modifier le schéma ou mettre Laravel à jour.
 
 [Installation initiale](../README.md#installer-en-développement) · [Commandes](commandes.md) · [Tests](testing.md)
 

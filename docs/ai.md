@@ -2,7 +2,7 @@
 
 ## Utiliser un assistant pour travailler sur le dépôt
 
-Commencer par les [instructions du dépôt](../AGENTS.md). Repérer la tâche dans [l’index](README.md), puis consulter le guide et les sources utiles. Les exemples de la [FAQ](faq.md) illustrent des solutions possibles. Vérifier qu’une fonction ou une variable existe avant de l’utiliser.
+Commencer par les [instructions du dépôt](../AGENTS.md). Repérer la tâche dans [l’index](README.md), puis consulter le guide et les sources utiles. Les exemples de la [FAQ](https://github.com/maldazar1990/jdgenest.site/wiki/FAQ-developpement) illustrent des solutions possibles. Vérifier qu’une fonction ou une variable existe avant de l’utiliser.
 
 | Question à résoudre | Source à vérifier |
 |---|---|
@@ -29,6 +29,6 @@ Codex charge les hooks du projet de confiance après révision ; ouvrir `/hooks`
 
 ## Ajouter une fonctionnalité IA au site
 
-Aucun fournisseur de modèles applicatif n’est configuré dans les sources examinées. La [FAQ sur l’intégration IA](faq.md#intelligence-artificielle) propose une organisation pour un résumé d’article. Les noms de classes et de variables y sont des exemples.
+Aucun fournisseur de modèles applicatif n’est configuré dans les sources examinées. La [FAQ sur l’intégration IA](https://github.com/maldazar1990/jdgenest.site/wiki/FAQ-developpement#intelligence-artificielle) propose une organisation pour un résumé d’article. Les noms de classes et de variables y sont des exemples.
 
 Avant de connecter un service externe, définir les données autorisées, le consentement nécessaire, la conservation, le budget et les limites de requêtes. Prévoir les erreurs et les délais d’attente. Tester avec des réponses simulées et garder les clés côté serveur.

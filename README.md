@@ -1,6 +1,6 @@
 # jdgenest.site
 
-**[FAQ du développeur](docs/faq.md)** · [Ajouter une IA](docs/faq.md#intelligence-artificielle) · [Paquets npm](docs/faq.md#javascript-et-pnpm) · [Composer](docs/faq.md#composer) · [Mettre à jour Laravel](docs/faq.md#versions-de-laravel) · [Créer une table](docs/faq.md#base-de-données)
+**[FAQ du développeur](https://github.com/maldazar1990/jdgenest.site/wiki/FAQ-developpement)** · [Ajouter une IA](https://github.com/maldazar1990/jdgenest.site/wiki/FAQ-developpement#intelligence-artificielle) · [Paquets npm](https://github.com/maldazar1990/jdgenest.site/wiki/FAQ-developpement#javascript-et-pnpm) · [Composer](https://github.com/maldazar1990/jdgenest.site/wiki/FAQ-developpement#composer) · [Mettre à jour Laravel](https://github.com/maldazar1990/jdgenest.site/wiki/FAQ-developpement#versions-de-laravel) · [Créer une table](https://github.com/maldazar1990/jdgenest.site/wiki/FAQ-developpement#base-de-données)
 
 Site personnel et blogue de Jean-Daniel Genest. Le site public présente les articles, les archives et le formulaire de contact. L’administration permet de gérer les publications, les images, les commentaires et les messages.
 
