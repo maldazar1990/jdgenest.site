@@ -54,22 +54,27 @@ pull_pair() {
 }
 
 # Tool images are development-only and must match the application revision.
-pull_dev_tools() {
-    local target ref actual platform
+pull_dev_tool() {
+    local target=$1 ref actual platform
+    [[ $target == node || $target == composer ]] || fail_release 'Outil de développement invalide.'
+    [[ $revision =~ ^[0-9a-f]{40}$ ]] || fail_release 'Révision Git invalide.'
     platform=$(docker info --format '{{.OSType}}/{{.Architecture}}') || fail_release 'Plateforme Docker indisponible.'
     case "$platform" in
         linux/arm64|linux/aarch64) platform=linux/arm64 ;;
         linux/amd64|linux/x86_64) platform=linux/amd64 ;;
         *) fail_release "Plateforme Docker non prise en charge : $platform" ;;
     esac
-    for target in node composer; do
-        ref="$registry-$target:dev-$revision"
-        docker pull --platform "$platform" "$ref" || fail_release "Image d'outillage indisponible : $target."
-        actual=$(docker image inspect --format '{{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}}' "$ref")
-        [[ $actual == "$platform $revision" ]] || fail_release "Image d'outillage incompatible : $target."
-        docker image inspect --format '{{.Id}}' "$ref" > "$work/$target"
-        [[ $(<"$work/$target") =~ ^sha256:[a-f0-9]{64}$ ]] || fail_release "Identifiant image invalide : $target."
-    done
+    ref="$registry-$target:dev-$revision"
+    docker pull --platform "$platform" "$ref" || fail_release "Image d'outillage indisponible : $target."
+    actual=$(docker image inspect --format '{{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}}' "$ref")
+    [[ $actual == "$platform $revision" ]] || fail_release "Image d'outillage incompatible : $target."
+    docker image inspect --format '{{.Id}}' "$ref" > "$work/$target"
+    [[ $(<"$work/$target") =~ ^sha256:[a-f0-9]{64}$ ]] || fail_release "Identifiant image invalide : $target."
+}
+
+pull_dev_tools() {
+    pull_dev_tool node
+    pull_dev_tool composer
 }
 
 tag_dev_tools() {

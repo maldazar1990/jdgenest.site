@@ -27,6 +27,18 @@ if [[ ${1:-} == --windows && ( $OSTYPE == msys* || $OSTYPE == cygwin* ) ]]; then
     shift
 fi
 
+# Une configuration explicite reste prioritaire. L'aide et l'import Laravel
+# ne prennent pas de configuration cible en argument.
+if [[ -n ${JDGENEST_ENV_FILE:-} ]]; then
+    selected_settings=$JDGENEST_ENV_FILE
+    if (( windows )); then selected_settings=${selected_settings//\\//}; fi
+    if [[ $# -eq 0 ]] ||
+       { [[ $# -eq 1 ]] && [[ $1 == --fresh || $1 == --migration || $1 == --check || $1 == --check-only || $1 == --secrets || $1 == --manual || $1 == --from-env || $1 == --non-interactive ]]; } ||
+       { [[ $# -eq 2 && $1 == --from-dir ]]; }; then
+        set -- "$@" "$selected_settings"
+    fi
+fi
+
 # Analyse des arguments.
 case ${1:-} in
     -h|--help)

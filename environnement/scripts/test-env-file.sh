@@ -19,9 +19,19 @@ cat > "$project/environnement/scripts/mock.sh" <<'MOCK'
 set -euo pipefail
 printf '%s\0' "$@" > "$MOCK_CAPTURE"
 MOCK
-for name in site.sh init.sh backup.sh restore-isolated.sh migrate-legacy.sh permissions.sh; do
+for name in site.sh init.sh backup.sh restore-isolated.sh migrate-legacy.sh permissions.sh artisan.sh; do
     cp "$project/environnement/scripts/mock.sh" "$project/environnement/scripts/$name"
 done
+cat > "$project/environnement/scripts/artisan.sh" <<'ARTISAN'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ ${1:-} != --env-file ]]; then
+    root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+    set -- --env-file "$root/.env" "$@"
+fi
+[[ -f ${2:-} ]] || exit 1
+printf '%s\0' "$@" > "$MOCK_CAPTURE"
+ARTISAN
 cat > "$fixture/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
 set -euo pipefail

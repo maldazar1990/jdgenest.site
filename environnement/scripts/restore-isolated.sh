@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+if [[ ${1:-} == --task ]]; then
+    shift
+    source "$root/environnement/scripts/archive-task-args.sh"
+    archive_task_args "$@"
+    set -- "${archive_args[@]}"
+fi
 windows_dev=false
 if [[ ${1:-} == --windows-dev ]]; then windows_dev=true; shift; fi
 scope=all
@@ -10,7 +17,6 @@ if [[ $# -ne 2 || ! -f "$1" || ! -d "$2" ]]; then
     echo 'Usage: jdgenest restore [--env-file FICHIER] DOSSIER_SAUVEGARDE' >&2
     exit 64
 fi
-root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$root/environnement/scripts/backup-mount.sh"
 check_backup_mount "$1" "$2"
 project_root="$root"

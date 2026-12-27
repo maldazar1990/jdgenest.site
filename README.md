@@ -10,9 +10,11 @@ L’application [Laravel 13](code) utilise Blade et Livewire 3. Nginx sert les f
 
 ## Installer en développement
 
-Sur Windows, prévoir **Git pour Windows avec Git Bash**, **PowerShell**, **Docker Desktop en mode conteneurs Linux** avec Compose, un éditeur et un navigateur. L’assistant utilise OpenSSL pour générer les secrets. Les images doivent être publiées sur GHCR pour la révision utilisée.
+Go Task 3.55.0 fournit les commandes du projet : `task --list`. Voir [commandes](docs/commandes.md) pour les options et les limites actuelles, et [dépendances de l'hôte](install/README.md) pour les listes d'installation.
 
-Après avoir cloné le dépôt, ouvrir PowerShell à la racine, là où se trouve `jdgenest.ps1`. Les commandes ci-dessous fonctionnent sans installer de raccourci.
+Sur Windows, prévoir **Go Task**, **Git pour Windows avec Git Bash**, **PowerShell**, **Docker Desktop en mode conteneurs Linux** avec Compose, un éditeur et un navigateur. L’assistant utilise OpenSSL pour générer les secrets. Les images doivent être publiées sur GHCR pour la révision utilisée.
+
+Après avoir cloné le dépôt, ouvrir Git Bash ou PowerShell à la racine, là où se trouve `Taskfile.yml`. Git Bash préserve mieux les arguments complexes transmis à Task sous Windows.
 
 **1. Préparer la configuration et les secrets**
 
@@ -37,13 +39,13 @@ Le domaine de session doit correspondre au site ouvert. Avec `null`, le navigate
 **3. Télécharger et démarrer**
 
 ```powershell
-.\jdgenest.ps1 init --check
-.\jdgenest.ps1 install
+task init -- --check
+task install
 ```
 
-Sur une **base de développement neuve et vide**, initialiser ensuite les tables avec `.\jdgenest.ps1 artisan migrate`. L’installation ne lance aucune migration. Pour une base existante, consulter le [guide des données](docs/database.md) avant toute modification.
+Sur une **base de développement neuve et vide**, initialiser ensuite les tables avec `task artisan -- migrate`. L’installation ne lance aucune migration. Pour une base existante, consulter le [guide des données](docs/database.md) avant toute modification.
 
-Vérifier avec `.\jdgenest.ps1 doctor`, puis ouvrir [le site local](http://127.0.0.1:8000). Pour les sessions suivantes, utiliser `.\jdgenest.ps1 start`.
+Vérifier avec `task doctor`, puis ouvrir [le site local](http://127.0.0.1:8000). Pour les sessions suivantes, utiliser `task start`.
 
 ## Développer avec Laravel
 
@@ -60,14 +62,14 @@ Modifier les sources dans [code/](code) et lancer les commandes depuis la racine
 Après publication de la révision de développement, actualiser les images :
 
 ```powershell
-.\jdgenest.ps1 update
+task update
 ```
 
-Pour explorer Laravel dans le conteneur actif, essayer `.\jdgenest.ps1 artisan route:list`. Voir le [guide de développement](docs/development.md) pour suivre une requête, utiliser Artisan et tester sans toucher aux données existantes.
+Pour explorer Laravel dans le conteneur actif, essayer `task artisan -- route:list`. Voir le [guide de développement](docs/development.md) pour suivre une requête, utiliser Artisan et tester sans toucher aux données existantes.
 
 ## Installer en production
 
-Sur un serveur Linux, prévoir Git, Bash, Docker avec Compose, OpenSSL pour les nouveaux secrets et un accès au registre si les images sont privées. Les images GitHub Actions ciblent **Linux ARM64 et AMD64**. Exécuter les commandes depuis un clone de la révision retenue.
+Sur un serveur Linux, prévoir Go Task, Git, Bash, Docker avec Compose, OpenSSL pour les nouveaux secrets et un accès au registre si les images sont privées. Les images GitHub Actions ciblent **Linux ARM64 et AMD64**. Exécuter les commandes depuis un clone de la révision retenue.
 
 1. Copier le [modèle serveur](environnement/config/production.example) hors du dépôt dans un emplacement privé, par exemple `/etc/jdgenest/site.defaults`. Adapter le domaine HTTPS, `STACK_NAME`, `RELEASE`, `SECRET_DIR` et `JDGENEST_BACKUP_DIR`. Préparer le dossier de sauvegarde.
 2. Renseigner `JDGENEST_GHCR` après publication des deux images du commit. Le lanceur refuse une installation sans registre configuré.
@@ -75,18 +77,18 @@ Sur un serveur Linux, prévoir Git, Bash, Docker avec Compose, OpenSSL pour les 
 
 ```bash
 config=/etc/jdgenest/site.defaults
-bash jdgenest.sh init --fresh "$config"
-bash jdgenest.sh init --check "$config"
-bash jdgenest.sh install "$config"
-bash jdgenest.sh status "$config"
-bash jdgenest.sh doctor "$config"
+task init -- --fresh "$config"
+task init -- --check "$config"
+task install -- "$config"
+task status -- "$config"
+task doctor -- "$config"
 ```
 
 Avant d’ouvrir le site au public, préparer le schéma ou la restauration, vérifier les tâches de fond et configurer le proxy HTTPS ou le tunnel vers `127.0.0.1:HTTP_PORT`. Le port Docker est lié à la boucle locale. Suivre le [guide de déploiement et de retour arrière](docs/deployment.md).
 
 ## Commandes principales
 
-Pour les actions du tableau, remplacer `ACTION` dans `.\jdgenest.ps1 ACTION` en développement ou `bash jdgenest.sh ACTION "$config"` sur le serveur. Pour Artisan sur le serveur, utiliser `bash jdgenest.sh artisan --env-file "$config" list`.
+Utiliser `task ACTION` ; placer les options et arguments après `--`. Pour Artisan sur le serveur, utiliser `task artisan -- --env-file "$config" list`.
 
 | Action | Utilité |
 |---|---|

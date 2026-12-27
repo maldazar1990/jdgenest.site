@@ -1,9 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+if [[ ${1:-} == --task ]]; then
+    shift
+    task_windows=false
+    if [[ ${1:-} == --windows-dev ]]; then task_windows=true; shift; fi
+    [[ ${1:-} == fix ]] || { echo 'Usage : task permissions -- fix [--env-file FICHIER]' >&2; exit 64; }
+    shift
+    task_settings="$root/.env"
+    if [[ ${1:-} == --env-file && $# -eq 2 ]]; then
+        task_settings=$2; task_windows=false; shift 2
+    elif [[ $# -eq 0 && -n ${JDGENEST_ENV_FILE:-} ]]; then
+        task_settings=$JDGENEST_ENV_FILE; task_windows=false
+    fi
+    [[ $# -eq 0 ]] || { echo 'Usage : task permissions -- fix [--env-file FICHIER]' >&2; exit 64; }
+    if $task_windows; then set -- --windows-dev "$task_settings"; else set -- "$task_settings"; fi
+fi
 windows_dev=false
 if [[ ${1:-} == --windows-dev ]]; then windows_dev=true; shift; fi
 [[ $# -eq 1 && -f $1 ]] || { echo 'Usage : jdgenest permissions fix [--env-file FICHIER]' >&2; exit 64; }
-root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 settings=$(cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")
 project_root=$root
 if command -v cygpath >/dev/null 2>&1; then

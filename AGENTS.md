@@ -16,6 +16,8 @@ Respecter les conventions et les modifications existantes. Tenir compte de la ca
 
 ## Administration de l’environnement
 
+Une interface Task expérimentale est disponible via `task --list`. `config`, `status`, `logs`, `stop`, `stop-worker` et `stop-scheduler` utilisent Compose depuis Task ; les autres tâches utilisent directement les scripts spécialisés et les scripts de services existants, qui conservent leurs protections. Voir [commandes](docs/commandes.md) pour la transmission des arguments et les limites Windows. `task test` exécute des tests synthétiques des lanceurs, pas une validation de production.
+
 Privilégier les [commandes du projet](docs/commandes.md) via `jdgenest`. Si la fonction n’est pas installée, utiliser depuis la racine `.\jdgenest.ps1` pour la dev Windows ou `bash jdgenest.sh` pour le profil serveur. Vérifier la cible avant toute modification.
 
 - Utiliser `jdgenest init --check` pour vérifier les prérequis sans modification. Pour automatiser l’initialisation, choisir le mode non interactif adapté. Réserver `--fresh` aux projets neufs sans données à reprendre.

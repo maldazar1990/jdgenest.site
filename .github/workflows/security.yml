@@ -13,6 +13,39 @@ permissions:
   contents: read
 
 jobs:
+  task-launchers:
+    name: Lanceurs Task (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            checksum: 82ed42072d958476ee5da1619366bcc6bff06cc567eb1403e83be3b03a21dd03
+          - os: windows-2022
+            checksum: f2f584bb9707daddd351c60e95f18ccee0d9215e95153364a09d78a08a9e5a4c
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Installer Task 3.55.0
+        uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2
+        with:
+          version: 3.55.0
+          checksum: ${{ matrix.checksum }}
+      - name: Tester les lanceurs avec des données synthétiques
+        run: task --exit-code test
+      - name: Tester les scripts Bash sous Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash environnement/scripts/test-artisan.sh
+          bash environnement/scripts/test-release.sh
+          bash environnement/scripts/test-data-mount.sh
+          bash environnement/scripts/test-data-mount-windows.sh
+
   source:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

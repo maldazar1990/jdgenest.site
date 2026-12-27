@@ -23,34 +23,17 @@ if ($Action -in 'node','composer') {
 }
 
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$resolvedConfig = if ([string]::IsNullOrWhiteSpace($Config)) { $null } else { (Resolve-Path -LiteralPath $Config -ErrorAction Stop).Path }
+. (Join-Path $PSScriptRoot 'compose-context.ps1')
+$selection = Get-SiteProfile -Config $Config -Root $root -Action $Action
+$resolvedConfig = $selection.ResolvedConfig
 $savedEnv = @{}
 foreach ($key in 'SITE_ENV','APP_ENV','JDGENEST_ENV') { $savedEnv[$key] = [Environment]::GetEnvironmentVariable($key, 'Process') }
 Push-Location $root
 try {
-    $isLocal = [string]::IsNullOrWhiteSpace($Config)
-    # SITE_ENV and APP_ENV are aliases; reject conflicting profiles.
-    $envFile = if ($resolvedConfig) { $resolvedConfig } else { Join-Path $root '.env' }
-    $values = @{}
-    if (Test-Path -LiteralPath $envFile -PathType Leaf) {
-        foreach ($line in Get-Content -LiteralPath $envFile -Encoding UTF8) {
-            if ($line -match '^\s*(SITE_ENV|APP_ENV)\s*=\s*([^#]*)') {
-                $values[$Matches[1]] = $Matches[2].Trim().Trim([char]34,[char]39).ToLowerInvariant()
-            }
-        }
-    }
-    $profiles = @()
-    foreach ($key in 'SITE_ENV','APP_ENV') {
-        if (-not $values[$key]) { continue }
-        switch ($values[$key]) {
-            { $_ -in 'local','dev','development' } { $profiles += 'dev' }
-            { $_ -in 'prod','production' } { $profiles += 'prod' }
-            default { throw "Invalid environment: $key" }
-        }
-    }
-    if ($profiles -contains 'dev' -and $profiles -contains 'prod') { throw 'SITE_ENV and APP_ENV conflict.' }
-    if ($Action -ne 'help' -and $profiles.Count -eq 0 -and (Test-Path -LiteralPath $envFile)) { throw 'SITE_ENV or APP_ENV required.' }
-    $profile = if ($profiles -contains 'prod') { 'prod' } else { 'dev' }
+    $isLocal = $selection.IsLocal
+    $envFile = $selection.EnvFile
+    $profiles = $selection.Profiles
+    $profile = $selection.Profile
     if ($Action -eq 'help') {
         Get-Content -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'docs/aide.txt') -Encoding UTF8
         if ($profiles -contains 'dev') {
@@ -105,7 +88,7 @@ try {
     }
     if ($Action -eq 'install' -and -not $isLocal) {
         $bash = Join-Path $env:ProgramFiles 'Git/bin/bash.exe'
-        & $bash (Join-Path $root 'jdgenest.sh').Replace('\','/') install $resolvedConfig.Replace('\','/')
+        & $bash (Join-Path $root 'environnement/scripts/site.sh').Replace('\','/') install $resolvedConfig.Replace('\','/')
         exit $LASTEXITCODE
     }
     if ($Action -in 'update','rollback') {
@@ -117,30 +100,15 @@ try {
             $serverArgs = @($Action)
             if ($Mode -ne 'default') { $serverArgs += "--$Mode" }
             $serverArgs += $resolvedConfig.Replace('\','/')
-            & $bash (Join-Path $root 'jdgenest.sh').Replace('\','/') @serverArgs
+            & $bash (Join-Path $root 'environnement/scripts/site.sh').Replace('\','/') @serverArgs
             exit $LASTEXITCODE
         }
         if ($Mode -ne 'check' -and ((docker context show) -ne 'desktop-linux' -or $env:DOCKER_HOST)) {
             throw 'Local Docker Desktop required.'
         }
     }
-    if ($isLocal) {
-        $compose = @('compose','--project-directory','.','--env-file','environnement/config/dev.defaults')
-        if (Test-Path -LiteralPath '.env') { $compose += @('--env-file','.env') }
-        $compose += @('-p','jdgenest-dev','-f','docker-compose.yml','-f','environnement/dev.yml','-f','environnement/async.yml','-f','environnement/async-dev.yml')
-    } else {
-        $settings = $resolvedConfig
-        $compose = @('compose','--project-directory','.','--env-file',$settings,
-            '-f','docker-compose.yml','-f',"environnement/$profile.yml",'-f','environnement/async.yml')
-        if ($profile -eq 'dev') { $compose += @('-f','environnement/async-dev.yml') }
-    }
-    if ($env:JDGENEST_DEV_VENDOR -eq '1') {
-        if (-not $isLocal -or $profile -ne 'dev') { throw 'JDGENEST_DEV_VENDOR est réservé au développement local.' }
-        $compose += @('-f','environnement/dev-vendor.yml')
-    }
-    $secretMode = & "$PSScriptRoot/secret-mode.ps1" $(if ($resolvedConfig) { $resolvedConfig } else { '.env' })
-    $compose += @('-f',"environnement/secrets-$secretMode.yml")
-    if ($env:JDGENEST_MAIL_SECRET -eq '1') { $compose += @('-f',"environnement/config/mail-secret-$secretMode.yml",'-f','environnement/config/mail-secret-async.yml') }
+    if (-not $isLocal) { $settings = $resolvedConfig }
+    $compose = @(Get-SiteComposeArgs -Root $root -IsLocal $isLocal -ResolvedConfig $resolvedConfig -Profile $profile)
     $services = @('site','web')
     function Test-SitePermissions {
         docker @compose run --rm -T --no-deps --pull never --entrypoint sh site /usr/local/bin/check-site-permissions

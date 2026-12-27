@@ -1,4 +1,4 @@
-param([string]$Image = 'jdgenest-site:dev')
+param([string]$Image = 'jdgenest-site:dev', [string]$Task = '')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
@@ -12,7 +12,7 @@ try {
     if ($LASTEXITCODE) { throw "Image de test absente : $Image" }
     New-Item -ItemType Directory -Force -Path (Join-Path $fixture 'environnement/scripts'), (Join-Path $fixture 'environnement/config'), (Join-Path $fixture 'secrets') | Out-Null
     Copy-Item -LiteralPath (Join-Path $root 'jdgenest.ps1') -Destination $fixture
-    foreach ($name in 'artisan.ps1','secret-mode.ps1') { Copy-Item -LiteralPath (Join-Path $root "environnement/scripts/$name") -Destination (Join-Path $fixture "environnement/scripts/$name") }
+    foreach ($name in 'artisan.ps1','secret-mode.ps1','artisan.sh','secret-mode.sh') { Copy-Item -LiteralPath (Join-Path $root "environnement/scripts/$name") -Destination (Join-Path $fixture "environnement/scripts/$name") }
     foreach ($name in 'app_key','db_password','redis_password') { [IO.File]::WriteAllText((Join-Path $fixture "secrets/$name"), 'synthetic-only', $utf8) }
     $fakeArtisan = Join-Path $fixture 'artisan.php'
     [IO.File]::WriteAllText($fakeArtisan, '<?php fwrite(STDOUT,json_encode(["arguments"=>array_slice($argv,1),"stdin"=>stream_get_contents(STDIN)],JSON_UNESCAPED_UNICODE)); fwrite(STDERR,"SYNTHETIC-ERROR"); exit(37);', $utf8)
@@ -85,6 +85,56 @@ exit $LASTEXITCODE
     $piped.WaitForExit()
     $pipedResult = ConvertFrom-Json -InputObject $pipedOut
     if ($piped.ExitCode -ne 37 -or $pipedResult.stdin.Trim() -ne 'synthetic input' -or $pipedErr -notmatch 'SYNTHETIC-ERROR') { throw 'Flux standard non conserve.' }
+    if ($Task) {
+        Copy-Item -LiteralPath (Join-Path $root 'Taskfile.yml') -Destination $fixture
+        $taskRunner = @'
+$accent = [string][char]0x00e9
+$env:JDGENEST_ENV_FILE = Join-Path $PSScriptRoot 'synthetic.defaults'
+& $env:JDG_INTEGRATION_TASK --exit-code --dir $PSScriptRoot artisan -- 'demo:command' '--option=deux mots' "unicode-$accent"
+exit $LASTEXITCODE
+'@
+        [IO.File]::WriteAllText($runnerPath, $taskRunner, $utf8)
+        $psi.EnvironmentVariables['JDG_INTEGRATION_TASK'] = (Get-Command $Task -CommandType Application -ErrorAction Stop).Source
+        $taskProcess = [Diagnostics.Process]::Start($psi)
+        $taskProcess.StandardInput.WriteLine('synthetic input')
+        $taskProcess.StandardInput.Close()
+        $taskOut = $taskProcess.StandardOutput.ReadToEnd()
+        $taskErr = $taskProcess.StandardError.ReadToEnd()
+        $taskProcess.WaitForExit()
+        if ($taskProcess.ExitCode -ne 37) { throw "Code Task inattendu : $($taskProcess.ExitCode). $taskErr" }
+        $taskResult = ConvertFrom-Json -InputObject $taskOut
+        $taskExpected = @('demo:command', '--option=deux mots', ('unicode-' + [char]0x00e9))
+        if ($taskResult.arguments.Count -ne $taskExpected.Count) { throw 'Nombre d arguments Task incorrect.' }
+        for ($i=0; $i -lt $taskExpected.Count; $i++) { if ([string]$taskResult.arguments[$i] -cne [string]$taskExpected[$i]) { throw "Argument Task $i incorrect." } }
+        if ($taskResult.stdin.Trim() -ne 'synthetic input' -or $taskErr -notmatch 'SYNTHETIC-ERROR') { throw 'Flux Task non conserve.' }
+        # Git Bash transmet aussi les arguments vides et les guillemets internes.
+        $bashRunner = Join-Path $fixture 'runner-task.sh'
+        $bashContent = @'
+#!/usr/bin/env bash
+export JDGENEST_ENV_FILE="$PWD/synthetic.defaults"
+exec "$JDG_INTEGRATION_TASK" --exit-code --dir "$PWD" artisan -- 'demo:command' '' '--option=deux mots' 'guillemet "interne"' unicode-$'\u00e9' '--' '-x'
+'@
+        [IO.File]::WriteAllText($bashRunner, $bashContent.Replace("`r`n", "`n"), $utf8)
+        $bashPsi = New-Object Diagnostics.ProcessStartInfo
+        $bashPsi.FileName = Join-Path $env:ProgramFiles 'Git/bin/bash.exe'
+        $bashPsi.Arguments = '"' + $bashRunner + '"'
+        $bashPsi.WorkingDirectory = $fixture
+        $bashPsi.UseShellExecute = $false
+        $bashPsi.CreateNoWindow = $true
+        $bashPsi.RedirectStandardInput = $true
+        $bashPsi.RedirectStandardOutput = $true
+        $bashPsi.RedirectStandardError = $true
+        $bashPsi.EnvironmentVariables['JDG_INTEGRATION_TASK'] = $psi.EnvironmentVariables['JDG_INTEGRATION_TASK'].Replace('\','/')
+        $bashProcess = [Diagnostics.Process]::Start($bashPsi)
+        $bashProcess.StandardInput.Close()
+        $bashOut = $bashProcess.StandardOutput.ReadToEnd()
+        $bashErr = $bashProcess.StandardError.ReadToEnd()
+        $bashProcess.WaitForExit()
+        if ($bashProcess.ExitCode -ne 37) { throw "Code Bash Task inattendu : $($bashProcess.ExitCode). $bashErr" }
+        $bashResult = ConvertFrom-Json -InputObject $bashOut
+        if ($bashResult.arguments.Count -ne $expected.Count) { throw 'Nombre d arguments Bash Task incorrect.' }
+        for ($i=0; $i -lt $expected.Count; $i++) { if ([string]$bashResult.arguments[$i] -cne [string]$expected[$i]) { throw "Argument Bash Task $i incorrect." } }
+    }
     # A configuration changed after container creation must not run Artisan.
     [IO.File]::WriteAllText((Join-Path $fixture 'environnement/dev.yml'), "services:`n  site:`n    environment:`n      SYNTHETIC_CHANGED: 'true'`n", $utf8)
     $stale = [Diagnostics.Process]::Start($psi)

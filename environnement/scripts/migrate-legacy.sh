@@ -1,6 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+if [[ ${1:-} == --task ]]; then
+    shift
+    task_windows=false
+    if [[ ${1:-} == --windows-dev ]]; then task_windows=true; shift; fi
+    task_settings="$root/.env"
+    if [[ ${1:-} == --env-file ]]; then
+        [[ $# -ge 2 ]] || { echo 'Fichier de configuration requis.' >&2; exit 64; }
+        task_settings=$2; shift 2
+    elif [[ -n ${JDGENEST_ENV_FILE:-} ]]; then
+        task_settings=$JDGENEST_ENV_FILE
+    elif $task_windows; then
+        echo 'Configuration explicite requise sous Windows.' >&2; exit 64
+    fi
+    [[ $# -eq 4 ]] || { echo 'Usage : task migrate-legacy -- [--env-file FICHIER] SQL IMAGES STORAGE NOUVEAU_DOSSIER' >&2; exit 64; }
+    set -- "$task_settings" "$@"
+fi
 if [[ $# -ne 5 ]]; then
     echo 'Usage : jdgenest migrate-legacy [--env-file FICHIER] SQL IMAGES STORAGE NOUVEAU_DOSSIER' >&2
     exit 64
@@ -11,7 +28,6 @@ images=$3
 storage=$4
 output=$5
 [[ -f "$settings" && -f "$sql" && -d "$images" && -d "$storage" ]] || { echo 'Fichier ou dossier source absent.' >&2; exit 1; }
-root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 umask 077
 mkdir -m 700 -- "$output" || { echo 'Le dossier de sauvegarde doit être nouveau.' >&2; exit 1; }
 output="$(cd -- "$output" && pwd)"

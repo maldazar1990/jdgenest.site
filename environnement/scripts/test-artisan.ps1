@@ -20,7 +20,7 @@ function Write-TestFile([string]$Path, [string]$Value) {
 try {
     New-Item -ItemType Directory -Path (Join-Path $fixture 'environnement/scripts'), (Join-Path $fixture 'environnement/config'), (Join-Path $fixture 'environnement/docs') -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $root 'jdgenest.ps1') -Destination (Join-Path $fixture 'jdgenest.ps1')
-    foreach ($name in 'artisan.ps1','secret-mode.ps1','site.ps1') {
+    foreach ($name in 'artisan.ps1','secret-mode.ps1','compose-context.ps1','site.ps1') {
         Copy-Item -LiteralPath (Join-Path $root "environnement/scripts/$name") -Destination (Join-Path $fixture "environnement/scripts/$name")
     }
     foreach ($name in 'aide.txt','aide-dev.txt') { Copy-Item -LiteralPath (Join-Path $root "environnement/docs/$name") -Destination (Join-Path $fixture "environnement/docs/$name") }

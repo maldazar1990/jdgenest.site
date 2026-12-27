@@ -1,5 +1,10 @@
 # Tests
 
+L'interface Task peut être vérifiée sous Windows avec `powershell -NoProfile -File environnement/scripts/test-task.ps1` et sous Linux avec `bash environnement/scripts/test-task.sh`, lorsque Task est dans le `PATH`. Ces tests créent des lanceurs synthétiques temporaires ; ils ne valident pas les services réels ni les systèmes non testés.
+
+`task test` exécute ce contrôle ainsi que le test synthétique Artisan correspondant à la plateforme.
+Le workflow de sécurité exécute également ces tests sur les runners Windows et Linux AMD64 ; une exécution locale ne démontre pas que le workflow distant a réussi.
+
 `code/tests/smoke.php` refuse les fichiers d'environnement et le cache de configuration, exige un marqueur et utilise SQLite en mémoire. Depuis PowerShell, avec une image `jdgenest-site:dev` construite pour la révision à tester :
 
 ```powershell
@@ -35,7 +40,7 @@ déjà construite et un projet Docker éphémère sans volumes persistants ni ac
 réseau ; ses secrets, ses données et son script Artisan sont synthétiques. Il
 vérifie les arguments, les flux, le code de sortie et le refus d'une
 configuration divergente. Il ne valide pas les services de développement ou
-de production existants. La commande `node environnement/scripts/test-boost-mcp.cjs IMAGE_DEV`
+de production existants. Ajouter `-Task (Get-Command task).Source` au test d'intégration pour tester aussi le chemin Task avec un conteneur synthétique. La commande `node environnement/scripts/test-boost-mcp.cjs IMAGE_DEV`
 teste l'initialisation et la découverte MCP avec SQLite en mémoire,
 des secrets synthétiques et le réseau désactivé.
 

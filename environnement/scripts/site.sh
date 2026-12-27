@@ -1,6 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+task_windows=0
+windows_dev=0
+profile_settings=
+if [[ ${1:-} == --windows-dev ]]; then
+    task_windows=1
+    shift
+    [[ ${1:-} == node || ${1:-} == composer ]] || { echo 'Seuls les outils DEV sont disponibles par ce chemin Windows.' >&2; exit 64; }
+    if [[ $# -le 2 && -z ${JDGENEST_ENV_FILE:-} ]]; then windows_dev=1; fi
+fi
+# Conserver l'initialisation initiale si aucun fichier n'a été sélectionné.
+if [[ ${1:-} == install && $# -eq 1 && -z ${JDGENEST_ENV_FILE:-} && ! -f "$root/.env" ]]; then
+    bash "$root/environnement/scripts/init.sh" --non-interactive
+fi
+# Le fichier explicite reste prioritaire sur le défaut de session.
+if [[ -n ${JDGENEST_ENV_FILE:-} ]]; then
+    case ${1:-} in
+        node|composer) if [[ $# -eq 2 ]]; then set -- "$@" "$JDGENEST_ENV_FILE"; fi ;;
+        update|rollback) if [[ $# -eq 1 || ( $# -eq 2 && ${2:-} == --* ) ]]; then set -- "$@" "$JDGENEST_ENV_FILE"; fi ;;
+        *) if [[ $# -eq 1 ]]; then set -- "$@" "$JDGENEST_ENV_FILE"; fi ;;
+    esac
+fi
 # L'aide reste disponible sans .env, mais les outils DEV restent masqués.
 if [[ ${1:-} == help || ${1:-} == --help || ${1:-} == -h ]]; then
     set -- help "${2:-$root/.env}"
@@ -41,28 +62,19 @@ else
     action="$1"
     settings_arg="$2"
 fi
-if [[ ! -f "$settings_arg" ]]; then echo 'Fichier de paramètres introuvable.' >&2; exit 64; fi
-settings="$(cd -- "$(dirname -- "$settings_arg")" && pwd)/$(basename -- "$settings_arg")"
-cd "$root"
-# Lire les deux alias sans exécuter le fichier .env.
-read_env() {
-    sed -nE "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*([^#]*).*/\1/p" "$settings" |
-        tail -n 1 | tr -d "\"'\r" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]'
-}
-normalize_env() {
-    case "$1" in
-        local|dev|development) printf dev ;;
-        production|prod) printf prod ;;
-        '') printf '' ;;
-        *) echo 'SITE_ENV ou APP_ENV invalide.' >&2; return 64 ;;
-    esac
-}
-site_mode=$(normalize_env "$(read_env SITE_ENV)")
-app_mode=$(normalize_env "$(read_env APP_ENV)")
-if [[ -n $site_mode && -n $app_mode && $site_mode != "$app_mode" ]]; then
-    echo 'SITE_ENV et APP_ENV contradictoires.' >&2; exit 64
+if [[ ! -f "$settings_arg" ]]; then
+    if [[ $task_windows == 1 && $windows_dev == 1 && $settings_arg == "$root/.env" ]]; then
+        settings="$root/.env"
+        profile_settings="$root/environnement/config/dev.defaults"
+    else
+        echo 'Fichier de paramètres introuvable.' >&2; exit 64
+    fi
+else
+    settings="$(cd -- "$(dirname -- "$settings_arg")" && pwd)/$(basename -- "$settings_arg")"
 fi
-mode=${site_mode:-$app_mode}
+cd "$root"
+source "$root/environnement/scripts/compose-context.sh"
+load_compose_profile
 if [[ $action == help ]]; then
     cat "$root/environnement/docs/aide.txt"
     if [[ $mode == dev ]]; then
@@ -74,41 +86,7 @@ if [[ $action == help ]]; then
     fi
     exit 0
 fi
-if [[ -z $mode ]]; then echo 'SITE_ENV ou APP_ENV requis.' >&2; exit 64; fi
-override="$root/environnement/$mode.yml"
-if [[ ! -f "$override" ]]; then echo "Configuration Docker introuvable : $override" >&2; exit 64; fi
-export JDGENEST_ENV="$mode"
-case "$mode" in
-    dev) export SITE_ENV=local ;;
-    prod) export SITE_ENV=production ;;
-esac
-export APP_ENV="$SITE_ENV"
-compose=(
-    docker compose
-    --project-directory "$root"
-    --env-file "$settings"
-    -f docker-compose.yml
-    -f "$override"
-)
-source "$root/environnement/scripts/secret-mode.sh"
-compose+=(-f "$root/environnement/secrets-$secret_mode.yml")
-async=(-f environnement/async.yml)
-if [[ "$mode" == dev ]]; then
-    async+=(-f environnement/async-dev.yml)
-fi
-# Secrets de messagerie
-if [[ ${JDGENEST_MAIL_SECRET:-0} == 1 ]]; then
-    compose+=(-f environnement/config/mail-secret-$secret_mode.yml)
-    async+=(-f environnement/config/mail-secret-async.yml)
-fi
-if [[ ${JDGENEST_DEV_VENDOR:-0} == 1 ]]; then
-    [[ $mode == dev ]] || { echo 'JDGENEST_DEV_VENDOR est réservé au développement.' >&2; exit 64; }
-    # The overlay also extends the background services defined by async files.
-    compose+=("${async[@]}" -f environnement/dev-vendor.yml)
-    async=()
-elif [[ ${JDGENEST_DEV_VENDOR:-0} != 0 ]]; then
-    echo 'JDGENEST_DEV_VENDOR doit valoir 0 ou 1.' >&2; exit 64
-fi
+configure_site_compose
 if [[ $action == rollback && $option != --confirm-compatible ]]; then
     echo 'Le rollback nécessite --confirm-compatible.' >&2
     exit 64
@@ -118,12 +96,16 @@ site_services=(site web)
 case "$action" in
     node-*|composer-*)
         [[ $mode == dev ]] || { echo 'Commande réservée au développement.' >&2; exit 64; }
+        [[ $task_windows == 0 || $windows_dev == 1 ]] || { echo 'Commande réservée au développement local.' >&2; exit 64; }
         ;;
 esac
+if [[ $task_windows == 1 && $windows_dev == 1 ]]; then
+    [[ -z ${DOCKER_HOST:-} && $(docker context show) == desktop-linux ]] || { echo 'Docker Desktop local requis.' >&2; exit 1; }
+fi
 case "$action" in
     doctor|apply|install|start|restart|rollback|worker|scheduler|node-start|node-restart|node-debug|node-rebuild)
         source "$root/environnement/scripts/data-mount.sh"
-        check_data_mount "$settings"
+        if [[ $task_windows == 1 ]]; then check_windows_data_mount "${profile_settings:-$settings}"; else check_data_mount "$settings"; fi
         ;;
     update)
         if [[ $option != --check ]]; then
@@ -138,6 +120,30 @@ permission_preflight() {
     "${compose[@]}" run --rm -T --no-deps --pull never --entrypoint sh site /usr/local/bin/check-site-permissions
     "${compose[@]}" run --rm -T --no-deps --pull never --entrypoint sh web /docker-entrypoint.d/40-check-permissions.sh
 }
+
+ensure_windows_dev_tool() (
+    local target=$1 remote owner repository
+    [[ $(git branch --show-current) == dev ]] || { echo 'La branche locale dev est requise pour les images de développement.' >&2; exit 1; }
+    revision=$(git rev-parse HEAD)
+    [[ $revision =~ ^[0-9a-f]{40}$ ]] || { echo 'Révision Git invalide.' >&2; exit 1; }
+    registry=$("${compose[@]}" config --environment | sed -n 's/^JDGENEST_GHCR=//p' | tail -n 1)
+    if [[ -z $registry ]]; then
+        remote=$(git remote get-url origin)
+        if [[ $remote =~ ^https://github[.]com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$ || $remote =~ ^git@github[.]com:([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$ ]]; then
+            owner=${BASH_REMATCH[1],,}
+            repository=${BASH_REMATCH[2]%.git}
+            registry="ghcr.io/$owner/${repository,,}"
+        else
+            echo 'Configurer JDGENEST_GHCR ou un remote origin GitHub.' >&2; exit 1
+        fi
+    fi
+    [[ $registry =~ ^ghcr[.]io/[a-z0-9_.-]+/[a-z0-9_.-]+$ ]] || { echo 'Préfixe GHCR invalide.' >&2; exit 1; }
+    work=$(mktemp -d)
+    trap 'rm -f -- "$work/node" "$work/composer"; rmdir -- "$work"' EXIT
+    source "$root/environnement/scripts/release.sh"
+    pull_dev_tool "$target"
+    docker image tag "$(<"$work/$target")" "jdgenest-$target:dev"
+)
 
 check_dev_vendor() {
     [[ ${JDGENEST_DEV_VENDOR:-0} == 1 ]] || return 0
@@ -154,12 +160,14 @@ composer_tool() {
 }
 
 check_vendor_idle() {
-    local project volume users volumes
+    local project volume users volumes count=0
     project=$("${compose[@]}" config | sed -n 's/^name: //p')
     [[ $project =~ ^[a-z0-9][a-z0-9_-]*$ ]] || { echo 'Projet Compose invalide.' >&2; return 1; }
     volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$project" --filter 'label=com.docker.compose.volume=dev_vendor') || return 1
     while IFS= read -r volume; do
         [[ -n $volume ]] || continue
+        ((count+=1))
+        [[ $task_windows == 0 || $count -le 1 ]] || { echo 'Plusieurs volumes vendor DEV identifiés.' >&2; return 1; }
         users=$(docker ps -q --filter "volume=$volume") || return 1
         [[ -z $users ]] || { echo 'Le volume vendor DEV est utilisé : arrêter les services qui le montent avant Composer.' >&2; return 1; }
     done <<< "$volumes"
@@ -174,6 +182,14 @@ composer_sync() {
         sha256sum composer.lock | cut -d " " -f 1 > vendor/.jdgenest-lock.sha256
     ' sh "$action"
 }
+
+if [[ $task_windows == 1 && $windows_dev == 1 ]]; then
+    case "$action" in
+        node-start|node-restart) ensure_windows_dev_tool node ;;
+        composer-version|composer-install|composer-update|composer-outdated|composer-audit|composer-shell) ensure_windows_dev_tool composer ;;
+        node-debug|node-rebuild|node-build) echo 'Les images et assets de distribution sont construits par GitHub.' >&2; exit 64 ;;
+    esac
+fi
 
 case "$action" in
     config)
@@ -250,12 +266,18 @@ case "$action" in
     stop-scheduler)
         "${compose[@]}" "${async[@]}" --profile scheduler stop scheduler
         ;;
-    node-start) "${compose[@]}" --profile tools up -d --wait --no-build --pull never --no-deps node ;;
+    node-start)
+        if [[ $task_windows == 1 ]]; then "${compose[@]}" --profile tools up -d --wait --no-build --pull never node
+        else "${compose[@]}" --profile tools up -d --wait --no-build --pull never --no-deps node; fi ;;
     node-stop) "${compose[@]}" --profile tools stop node; "${compose[@]}" --profile tools run --rm -T --no-deps --pull never --entrypoint sh node -ec 'rm -f /vite/hot' ;;
-    node-restart) "${compose[@]}" --profile tools stop node; "${compose[@]}" --profile tools run --rm -T --no-deps --pull never --entrypoint sh node -ec 'rm -f /vite/hot'; "${compose[@]}" --profile tools up -d --wait --no-build --pull never --no-deps node ;;
+    node-restart)
+        if [[ $task_windows == 1 ]]; then "${compose[@]}" --profile tools up -d --force-recreate --wait --no-build --pull never node
+        else "${compose[@]}" --profile tools stop node; "${compose[@]}" --profile tools run --rm -T --no-deps --pull never --entrypoint sh node -ec 'rm -f /vite/hot'; "${compose[@]}" --profile tools up -d --wait --no-build --pull never --no-deps node; fi ;;
     node-debug) "${compose[@]}" --profile tools stop node; "${compose[@]}" --profile tools run --rm --service-ports --no-deps --pull never --entrypoint sh node -ec 'pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store; exec pnpm dev --host 0.0.0.0 --strictPort --debug' ;;
     node-status) "${compose[@]}" --profile tools ps -a node ;;
-    node-version) "${compose[@]}" --profile tools run --rm -T --no-deps --pull never --entrypoint sh node -ec 'node --version; pnpm --version' ;;
+    node-version)
+        if [[ $task_windows == 1 ]]; then "${compose[@]}" --profile tools exec -T node node --version; "${compose[@]}" --profile tools exec -T node pnpm --version
+        else "${compose[@]}" --profile tools run --rm -T --no-deps --pull never --entrypoint sh node -ec 'node --version; pnpm --version'; fi ;;
     node-install) "${compose[@]}" --profile tools exec -T node pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store ;;
     node-update) "${compose[@]}" --profile tools exec -T node pnpm update --ignore-scripts --store-dir=/pnpm/store ;;
     node-outdated) "${compose[@]}" --profile tools exec -T node pnpm outdated ;;

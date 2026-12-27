@@ -4,6 +4,17 @@
 
 ## Choisir le lanceur
 
+Une première interface Go Task est disponible avec Task 3.55.0 : `task --list` affiche les actions. Depuis la racine, par exemple :
+
+```text
+task init -- --check
+task status
+task artisan -- --version
+task composer -- version
+```
+
+Les arguments des lanceurs suivent `--` et conservent leurs règles habituelles de sélection de configuration. Utiliser `task --exit-code ...` si un script doit récupérer exactement le code de retour de la commande ; sans cette option, Task renvoie son propre code d'erreur. `config`, `status`, `logs`, `stop`, `stop-worker` et `stop-scheduler` appellent Compose avec une sélection de configuration partagée. Les autres tâches appellent les scripts spécialisés ou les scripts de services existants, sans passer par les lanceurs racine. `task build` indique que la compilation est faite par GitHub Actions. Cette interface est en cours de migration : certaines actions de services et de mise à jour utilisent encore PowerShell sous Windows. Sous Windows PowerShell 5.1, la transmission à un programme natif peut altérer les arguments vides ou contenant des guillemets internes ; pour ces cas, lancer `task` depuis Git Bash. Ne pas transmettre de secrets en arguments.
+
 Depuis la racine, utiliser `.\jdgenest.ps1 ACTION` sous Windows ou `bash jdgenest.sh ACTION` sous Linux. Les exemples `jdgenest` supposent le lanceur installé. Sous Windows, le profil local utilise Docker Desktop ; certaines commandes exigent Git Bash.
 
 La configuration ordinaire est `.env` à la racine. Un fichier explicite sélectionne une configuration serveur. Pour `init`, si aucun fichier n'est fourni, `/etc/jdgenest/site.prod.defaults` est prioritaire s'il existe ; les autres commandes présentées ci-dessous utilisent `.env` par défaut.
