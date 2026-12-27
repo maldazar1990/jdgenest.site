@@ -86,11 +86,11 @@ document.addEventListener('DOMContentLoaded', (event) => {
         if ( head != null && title != null && collnav != null) {
         collnav.addEventListener("hidden.bs.collapse",function(){
             head.classList.add("justify-content-center");
-            title.style.top = "";
+            title.classList.remove("navigation-expanded");
         });
         collnav.addEventListener("show.bs.collapse",function(){
             head.classList.remove("justify-content-center");
-            title.style.top = '10px';
+            title.classList.add("navigation-expanded");
         });
         }
 

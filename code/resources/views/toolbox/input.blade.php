@@ -97,16 +97,6 @@
 
 @endphp
 @if( $inputType != "hidden")
-@if($leurreClass)
-<style>
-    .{{$leurreClass}} {
-        position: absolute; top: -9999px; left: -9999px;
-    }
-    .{{$leurreInputClass}} {
-        position: absolute; top: -9999px; left: -9999px;
-    }
-</style>
-@endif
 <div class="mb-3 {{$leurreClass}}">
     @if($haveLabel)
         <label for="{{$inputName}}" class="form-label {{$leurreInputClass}}">{{$inputFieldName}}</label>
