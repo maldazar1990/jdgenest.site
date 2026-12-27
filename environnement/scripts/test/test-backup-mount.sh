@@ -2,6 +2,7 @@
 set -euo pipefail
 source "$(dirname "$0")/../storage-common.sh"
 fixture=$(mktemp -d)
+fixture=$(cd -- "$fixture" && pwd -P)
 trap 'rm -rf -- "$fixture"' EXIT
 mkdir "$fixture/disk" "$fixture/disk/archive" "$fixture/outside"
 config="$fixture/config"

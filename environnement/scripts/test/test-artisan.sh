@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Synthetic CLI tests: no Docker daemon, application secrets or real data.
 set -euo pipefail
+# Les échecs synthétiques attendus ne doivent pas ajouter d'annotations aux
+# sorties capturées ; le processus Task parent conserve son environnement CI.
+unset GITHUB_ACTIONS
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)
 fixture=$(mktemp -d)
 trap 'rm -rf -- "$fixture"' EXIT

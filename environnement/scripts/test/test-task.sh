@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Les erreurs attendues des tâches synthétiques ne doivent pas émettre
+# d'annotations GitHub dans les flux comparés. Le Task parent conserve CI.
+unset GITHUB_ACTIONS
 if [[ ${OSTYPE:-} == msys* || ${OSTYPE:-} == cygwin* ]]; then
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)
