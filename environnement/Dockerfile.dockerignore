@@ -30,6 +30,8 @@ environnement/**
 !code/public/vendor/livewire/*.js
 !code/public/vendor/livewire/manifest.json
 !code/public/front/js/app.js
+!code/public/front/js/analytics-init.js
+!code/public/front/js/remove-soft-hyphens.js
 !environnement/scripts/worker.sh
 !environnement/scripts/health.php
 !environnement/scripts/start.sh

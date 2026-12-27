@@ -4,9 +4,7 @@
 <body>
 @include("theme.blog.layout.header")
 @include("theme.blog.layout.main")
-<script>
-document.body.innerHTML=document.body.innerHTML.replace(/\u00AD/g, '');
-</script>
+<script src="{{ asset('front/js/remove-soft-hyphens.js') }}"></script>
 </body>
 
 </html>

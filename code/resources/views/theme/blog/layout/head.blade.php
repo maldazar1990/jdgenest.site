@@ -2,13 +2,7 @@
 @production
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7KD2V1XCQF"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-7KD2V1XCQF');
-</script>
+<script src="{{ asset('front/js/analytics-init.js') }}"></script>
 @endproduction
     @php
     $titleWebsite = config("app.name");
@@ -36,8 +30,7 @@
     <link
             rel="stylesheet"
             href="https://fonts.googleapis.com/css?family=Literata:700,900&display=swap"
-            media="print"
-            onload="this.media='all'"
+            media="all"
     />
     <noscript>
         <link
@@ -49,8 +42,7 @@
     <link
             rel="stylesheet"
             href="https://fonts.googleapis.com/css?family=Alegreya+Sans:300,400&display=swap"
-            media="print"
-            onload="this.media='all'"
+            media="all"
     />
     <noscript>
         <link

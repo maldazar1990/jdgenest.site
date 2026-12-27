@@ -73,17 +73,12 @@
                                 {{$message}}
                             </div>
                         @endif
-                        <style>
-                            .emailfield{
-                                display:none;
-                            }
-                        </style>
-                        <h4><label for="patate" style="control-label" id="comment">Ton commentaire:</label></h4>
+                        <h4><label for="patate" class="control-label" id="comment">Ton commentaire:</label></h4>
 
 
 
-                        <div class="input-group " style="height:100px">
-                            <textarea class="form-control custom-control h-100" rows="3"  id="patate" name="patate"  style="resize:none" placeholder="Commentaire" minlength="10" maxlength="1024" required autocomplete="off"></textarea>
+                        <div class="input-group comment-input-group">
+                            <textarea class="form-control custom-control h-100 comment-textarea" rows="3"  id="patate" name="patate" placeholder="Commentaire" minlength="10" maxlength="1024" required autocomplete="off"></textarea>
                             <button  type="submit"
                                 class="input-group-addon btn btn-primary h-100">
                                 Envoyer

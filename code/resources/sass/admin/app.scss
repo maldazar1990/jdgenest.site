@@ -17,6 +17,8 @@ $text-color: #444444;
 $main-font: 'Montserrat', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 $headline-font: 'Montserrat', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 
+.fieldForm, .fieldInput { position: absolute; top: -9999px; left: -9999px; }
+
 
 /*Google Fonts*/
 

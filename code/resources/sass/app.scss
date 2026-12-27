@@ -300,6 +300,14 @@ h5{
     z-index: 10;
 }
 
+.header-text { z-index: 1; }
+.blog-name.navigation-expanded { top: 10px; }
+.order, .clean-tag { cursor: pointer; }
+.emailfield { display: none; }
+.comment-input-group { height: 100px; }
+.comment-textarea { resize: none; }
+.fieldForm, .fieldInput { position: absolute; top: -9999px; left: -9999px; }
+
 .navbar-toggler{
     z-index: 12;
 }
