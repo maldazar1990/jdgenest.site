@@ -2,9 +2,9 @@
 set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+source "$root/environnement/scripts/storage-common.sh"
 if [[ ${1:-} == --task ]]; then
     shift
-    source "$root/environnement/scripts/archive-task-args.sh"
     archive_task_args "$@"
     set -- "${archive_args[@]}"
 fi
@@ -14,7 +14,7 @@ scope=all
 case ${1:-} in --db|--files|--all) scope=${1#--}; shift ;; esac
 
 if [[ $# -ne 2 || ! -f "$1" ]]; then
-    echo 'Usage: jdgenest backup [--env-file FICHIER] NOUVEAU_DOSSIER' >&2
+    echo 'Usage : task backup -- [--env-file FICHIER] NOUVEAU_DOSSIER' >&2
     exit 64
 fi
 project_root="$root"
@@ -25,7 +25,6 @@ if command -v cygpath >/dev/null 2>&1; then
     export MSYS_NO_PATHCONV=1
 fi
 output="$2"
-source "$root/environnement/scripts/backup-mount.sh"
 check_backup_mount "$1" "$output"
 umask 077
 if ! mkdir -m 700 -- "$output"; then

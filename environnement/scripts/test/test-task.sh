@@ -1,6 +1,100 @@
 #!/usr/bin/env bash
+if [[ ${OSTYPE:-} == msys* || ${OSTYPE:-} == cygwin* ]]; then
 set -euo pipefail
-root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)
+fixture=$(mktemp -d)
+trap 'rm -rf -- "$fixture"' EXIT
+mkdir -p "$fixture/project/environnement/scripts"
+cp "$root/Taskfile.yml" "$fixture/project/Taskfile.yml"
+cat > "$fixture/project/environnement/scripts/site.sh" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\0' "$@" > "$CAPTURE"
+printf '%s' "${JDGENEST_ENV_FILE:-}" > "$CAPTURE.env"
+exit 37
+EOF
+export CAPTURE="$fixture/capture" JDGENEST_ENV_FILE="$(cygpath -m "$fixture")/config session.env"
+for action in doctor install start apply update rollback restart worker scheduler node composer; do
+    args=()
+    case "$action" in
+        update) args=(--check) ;;
+        rollback) args=(--confirm-compatible) ;;
+        node|composer) args=(version) ;;
+    esac
+    status=0
+    "${TASK:-task}" --exit-code --dir "$fixture/project" "$action" -- "${args[@]}" > /dev/null 2>&1 || status=$?
+    [[ $status == 37 ]] || { echo "Code de sortie incorrect : $action" >&2; exit 1; }
+    mapfile -d '' -t actual < "$CAPTURE"
+    expected=(--windows-dev "$action" "${args[@]}")
+    [[ ${#actual[@]} == ${#expected[@]} ]] || { echo "Nombre d'arguments incorrect : $action" >&2; exit 1; }
+    for ((i=0; i<${#expected[@]}; i++)); do [[ ${actual[i]} == "${expected[i]}" ]] || exit 1; done
+    [[ $(<"$CAPTURE.env") == "$JDGENEST_ENV_FILE" ]] || { echo 'Configuration de session perdue.' >&2; exit 1; }
+done
+cp "$fixture/project/environnement/scripts/site.sh" "$fixture/project/environnement/scripts/artisan.sh"
+args=('demo:command' '' 'deux mots' 'guillemet "interne"' 'texte accentué' '$(echo interdit)' '--' '-x')
+status=0
+"${TASK:-task}" --exit-code --dir "$fixture/project" artisan -- "${args[@]}" > /dev/null 2>&1 || status=$?
+[[ $status == 37 ]] || { echo 'Code de sortie Artisan incorrect.' >&2; exit 1; }
+mapfile -d '' -t actual < "$CAPTURE"
+expected=(--windows-dev "${args[@]}")
+[[ ${#actual[@]} == ${#expected[@]} ]] || { echo 'Nombre d’arguments Artisan incorrect.' >&2; exit 1; }
+for ((i=0; i<${#expected[@]}; i++)); do
+    [[ ${actual[i]} == "${expected[i]}" ]] || { echo "Argument Artisan incorrect : $i" >&2; exit 1; }
+done
+# Exécuter les tâches Compose avec un Docker simulé et une configuration explicite.
+cp "$root/environnement/scripts/compose-context.sh" "$root/environnement/scripts/secret-mode.sh" "$fixture/project/environnement/scripts/"
+mkdir -p "$fixture/project/environnement/config" "$fixture/bin"
+touch "$fixture/project/environnement/dev.yml" "$fixture/project/environnement/prod.yml"
+printf 'SITE_ENV=local\nSECRET_MODE=env\n' > "$fixture/dev.env"
+printf 'SITE_ENV=production\nSECRET_MODE=file\n' > "$fixture/prod.env"
+cat > "$fixture/bin/docker" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\0' "$@" > "$CAPTURE"
+exit 37
+EOF
+chmod +x "$fixture/bin/docker"
+export PATH="$fixture/bin:$PATH"
+unset JDGENEST_ENV_FILE JDGENEST_DEV_VENDOR JDGENEST_MAIL_SECRET || true
+for profile in dev prod; do
+    config=$(cygpath -m "$fixture/$profile.env")
+    for action in config status logs stop stop-worker stop-scheduler; do
+        rm -f -- "$CAPTURE"
+        status=0
+        "${TASK:-task}" --exit-code --dir "$fixture/project" "$action" -- "$config" > /dev/null 2>&1 || status=$?
+        [[ $status == 37 && -f $CAPTURE ]] || { echo "Compose non appelé : $profile/$action." >&2; exit 1; }
+        mapfile -d '' -t actual < "$CAPTURE"
+        case $action in
+            config) tail_expected=(--profile worker --profile scheduler config --quiet) ;;
+            status) tail_expected=(--profile worker --profile scheduler ps) ;;
+            logs) tail_expected=(--profile worker --profile scheduler logs --tail=100) ;;
+            stop) tail_expected=(--profile worker --profile scheduler stop) ;;
+            stop-worker) tail_expected=(--profile worker stop worker) ;;
+            stop-scheduler) tail_expected=(--profile scheduler stop scheduler) ;;
+        esac
+        offset=$((${#actual[@]} - ${#tail_expected[@]}))
+        (( offset >= 0 )) || exit 1
+        for ((i=0; i<${#tail_expected[@]}; i++)); do
+            [[ ${actual[offset+i]} == "${tail_expected[i]}" ]] || { echo "Opération Compose incorrecte : $action." >&2; exit 1; }
+        done
+        [[ " ${actual[*]} " == *" environnement/$profile.yml "* ]] || { echo 'Profil Compose incorrect.' >&2; exit 1; }
+        if [[ $profile == dev ]]; then secret=env; else secret=file; fi
+        [[ " ${actual[*]} " == *" environnement/secrets-$secret.yml "* ]] || { echo 'Mode de secrets incorrect.' >&2; exit 1; }
+        found_config=0
+        expected_config=$(cygpath -w "$config")
+        for item in "${actual[@]}"; do [[ $item != "$expected_config" ]] || found_config=1; done
+        (( found_config )) || { echo 'Configuration explicite ignorée.' >&2; exit 1; }
+    done
+done
+export JDGENEST_ENV_FILE="$(cygpath -m "$fixture/prod.env")"
+rm -f -- "$CAPTURE"
+if "${TASK:-task}" --exit-code --dir "$fixture/project" status -- "$(cygpath -m "$fixture/missing.env")" > /dev/null 2>&1; then
+    echo 'Configuration explicite absente acceptée.' >&2; exit 1
+fi
+[[ ! -e $CAPTURE ]] || { echo 'Docker appelé avec une configuration absente.' >&2; exit 1; }
+echo 'Task Windows Bash : tests synthétiques réussis.'
+exit 0
+fi
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)
 fixture=$(mktemp -d "${TMPDIR:-/tmp}/jdgenest-task-test.XXXXXXXX")
 trap 'rm -rf -- "$fixture"' EXIT
 project="$fixture/projet accentué avec espaces"
@@ -67,7 +161,7 @@ for ((i=0; i<${#expected[@]}; i++)); do [[ ${actual[i]} == "${expected[i]}" ]] |
 
 # La sélection et les garde-fous sont vérifiés sans appeler Docker.
 (
-    source "$root/environnement/scripts/archive-task-args.sh"
+    source "$root/environnement/scripts/storage-common.sh"
     root=$project
     touch "$project/.env" "$fixture/session.env" "$fixture/explicit.env"
     unset JDGENEST_ENV_FILE
@@ -84,7 +178,7 @@ for ((i=0; i<${#expected[@]}; i++)); do [[ ${actual[i]} == "${expected[i]}" ]] |
 
 # Sauvegarde SQL synthétique avec Docker simulé ; aucun volume n'est monté.
 (
-    cp "$root/environnement/scripts/backup.sh" "$root/environnement/scripts/archive-task-args.sh" "$root/environnement/scripts/backup-mount.sh" "$root/environnement/scripts/secret-mode.sh" "$project/environnement/scripts/"
+    cp "$root/environnement/scripts/backup.sh" "$root/environnement/scripts/storage-common.sh" "$root/environnement/scripts/secret-mode.sh" "$project/environnement/scripts/"
     mkdir -p "$fixture/bin"
     cat > "$fixture/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
@@ -184,8 +278,7 @@ DOCKER
     if grep -q '^merge ' "$JDG_GIT_LOG"; then echo 'Fusion appelée par update --check.' >&2; exit 1; fi
 )
 
-# Les commandes Compose directes et le chemin précédent construisent les
-# mêmes arguments et propagent le même code, sans accès à Docker.
+# Vérifier les arguments Compose attendus et le code de retour sans Docker réel.
 (
     cat > "$fixture/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
@@ -206,14 +299,24 @@ DOCKER
                 [[ $profile != prod || $vendor == 0 ]] || continue
                 export JDGENEST_DEV_VENDOR=$vendor
                 for action in config status logs stop stop-worker stop-scheduler; do
-                    export JDG_COMPOSE_CAPTURE="$fixture/compose-before"
-                    old_status=0
-                    bash "$project/environnement/scripts/site.sh" "$action" "$config" > "$fixture/old-out" 2> "$fixture/old-err" || old_status=$?
                     export JDG_COMPOSE_CAPTURE="$fixture/compose-after"
                     new_status=0
                     "${TASK:-task}" --exit-code --dir "$project" "$action" -- "$config" > "$fixture/new-out" 2> "$fixture/new-err" || new_status=$?
-                    [[ $old_status == 37 && $new_status == 37 ]] || { echo "Code Compose incorrect : $profile/$secret_mode/$vendor/$action." >&2; exit 1; }
-                    cmp "$fixture/compose-before" "$fixture/compose-after" || { echo "Arguments Compose différents : $profile/$secret_mode/$vendor/$action." >&2; exit 1; }
+                    [[ $new_status == 37 ]] || { echo "Code Compose incorrect : $profile/$secret_mode/$vendor/$action." >&2; exit 1; }
+                    expected=(compose --project-directory "$project" --env-file "$config" -f docker-compose.yml -f "$project/environnement/$profile.yml" -f "$project/environnement/secrets-$secret_mode.yml" -f "environnement/config/mail-secret-$secret_mode.yml" -f environnement/async.yml)
+                    if [[ $profile == dev ]]; then expected+=(-f environnement/async-dev.yml); fi
+                    expected+=(-f environnement/config/mail-secret-async.yml)
+                    if [[ $vendor == 1 ]]; then expected+=(-f environnement/dev-vendor.yml); fi
+                    case $action in
+                        config) expected+=(--profile worker --profile scheduler config --quiet) ;;
+                        status) expected+=(--profile worker --profile scheduler ps) ;;
+                        logs) expected+=(--profile worker --profile scheduler logs --tail=100) ;;
+                        stop) expected+=(--profile worker --profile scheduler stop) ;;
+                        stop-worker) expected+=(--profile worker stop worker) ;;
+                        stop-scheduler) expected+=(--profile scheduler stop scheduler) ;;
+                    esac
+                    printf '%s\0' "${expected[@]}" > "$fixture/expected-compose"
+                    cmp "$fixture/expected-compose" "$fixture/compose-after" || { echo "Arguments Compose incorrects : $profile/$secret_mode/$vendor/$action." >&2; exit 1; }
                 done
             done
         done

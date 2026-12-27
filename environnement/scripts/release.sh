@@ -136,7 +136,7 @@ release_main() {
     release_config
     check_image_owners
     "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
-    bash "$root/environnement/scripts/init.sh" --check-only "$settings"
+    run_init --check-only
     state="$gitdir/jdgenest-$project"
     if [[ $action == install ]]; then
         [[ -n $registry ]] || fail_release 'Configurer JDGENEST_GHCR pour télécharger les images publiées.'

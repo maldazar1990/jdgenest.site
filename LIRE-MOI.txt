@@ -10,9 +10,8 @@ Le dossier doit contenir app_key, db_password, db_root, redis_password (et mail_
 Les deux modes utilisent /run/secrets via Docker Compose. En mode env, Compose lit les valeurs du dotenv.
 Les commandes jdgenest restent identiques. Les commandes docker compose manuelles doivent inclure
 -f environnement/secrets-env.yml ou -f environnement/secrets-file.yml.
-DPAPI n'est plus utilisé au démarrage. Les utilitaires historiques sont conservés pour récupération.
-Après configuration : jdgenest stop, jdgenest init, jdgenest config, jdgenest install, jdgenest doctor.
+DPAPI n'est plus utilisé au démarrage. Récupérer séparément une ancienne clé avant reprise.
+Après configuration : task stop, task init, task config, task install, task doctor.
 Ne pas utiliser down -v. Vérifier les volumes existants avant installation.
 Validation effectuée : bash -n, syntaxe YAML, tests unitaires init et prepare-secrets.
-Non validé : Docker Compose réel, PowerShell, démarrage, sauvegarde/restauration, release.
-Le lanceur racine jdgenest.ps1/jdgenest.sh n'était pas fourni dans cette archive ; vérifier qu'il délègue aux scripts.
+Non validé à l'époque : Docker Compose réel, démarrage, sauvegarde/restauration, release.

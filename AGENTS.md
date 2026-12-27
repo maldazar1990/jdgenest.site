@@ -16,13 +16,13 @@ Respecter les conventions et les modifications existantes. Tenir compte de la ca
 
 ## Administration de l’environnement
 
-Une interface Task expérimentale est disponible via `task --list`. `config`, `status`, `logs`, `stop`, `stop-worker` et `stop-scheduler` utilisent Compose depuis Task ; les autres tâches utilisent directement les scripts spécialisés et les scripts de services existants, qui conservent leurs protections. Voir [commandes](docs/commandes.md) pour la transmission des arguments et les limites Windows. `task test` exécute des tests synthétiques des lanceurs, pas une validation de production.
+L'interface Task est disponible via `task --list`. `config`, `status`, `logs`, `stop`, `stop-worker` et `stop-scheduler` utilisent Compose depuis Task ; les autres tâches utilisent directement les scripts spécialisés et les scripts de services existants, qui conservent leurs protections. Voir [commandes](docs/commandes.md) pour la transmission des arguments et les limites Windows. `task test` exécute des tests synthétiques des lanceurs, pas une validation de production.
 
-Privilégier les [commandes du projet](docs/commandes.md) via `jdgenest`. Si la fonction n’est pas installée, utiliser depuis la racine `.\jdgenest.ps1` pour la dev Windows ou `bash jdgenest.sh` pour le profil serveur. Vérifier la cible avant toute modification.
+Utiliser les [commandes du projet](docs/commandes.md) via `task` depuis la racine, dans Git Bash sous Windows ou Bash sous Unix. Vérifier la cible avant toute modification.
 
-- Utiliser `jdgenest init --check` pour vérifier les prérequis sans modification. Pour automatiser l’initialisation, choisir le mode non interactif adapté. Réserver `--fresh` aux projets neufs sans données à reprendre.
-- Utiliser `jdgenest install` pour préparer les images et démarrer, `jdgenest start` pour démarrer les images existantes, puis `jdgenest status` et `jdgenest doctor` pour vérifier le fonctionnement.
-- Exécuter Artisan dans le conteneur via `jdgenest artisan`. Traiter les migrations séparément de l’installation.
+- Utiliser `task init -- --check` pour vérifier les prérequis sans modification. Pour automatiser l’initialisation, choisir le mode non interactif adapté. Réserver `--fresh` aux projets neufs sans données à reprendre.
+- Utiliser `task install` pour préparer les images et démarrer, `task start` pour démarrer les images existantes, puis `task status` et `task doctor` pour vérifier le fonctionnement.
+- Exécuter Artisan dans le conteneur via `task artisan --`. Traiter les migrations séparément de l’installation.
 - Si le lanceur ne couvre pas une opération, privilégier les scripts internes existants. Réserver les commandes Docker directes aux diagnostics ciblés et aux opérations sans équivalent dans le projet. Signaler tout échec du lanceur avant de recourir à une autre méthode.
 - Le test isolé et ses conditions figurent dans [tests](docs/testing.md).
 

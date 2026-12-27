@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source "$(dirname "$0")/data-mount.sh"
+source "$(dirname "$0")/../storage-common.sh"
 command -v cygpath >/dev/null 2>&1 || { echo 'Git Bash et cygpath sont requis.' >&2; exit 1; }
 fixture=$(mktemp -d)
 trap 'rm -rf -- "$fixture"' EXIT

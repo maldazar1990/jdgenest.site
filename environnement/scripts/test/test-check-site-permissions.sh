@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-scripts=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+scripts=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 fixture=$(mktemp -d)
 trap 'rm -rf -- "$fixture"' EXIT HUP INT TERM
 mkdir -p "$fixture/storage/app" "$fixture/storage/framework/cache/data" \

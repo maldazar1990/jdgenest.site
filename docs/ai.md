@@ -6,11 +6,11 @@ Commencer par les [instructions du dépôt](../AGENTS.md). Repérer la tâche da
 
 | Question à résoudre | Source à vérifier |
 |---|---|
-| Quelle commande accepte le projet ? | [PowerShell](../jdgenest.ps1), [Bash](../jdgenest.sh), puis [scripts internes](../environnement/scripts) |
+| Quelle commande accepte le projet ? | [Taskfile](../Taskfile.yml), puis [scripts internes](../environnement/scripts) |
 | Quelle configuration s’applique ? | [Compose](../docker-compose.yml), [profil Windows](../environnement/dev.yml), [tâches](../environnement/async.yml) et modèles sans secrets |
 | Quelle version est utilisée ? | [Verrouillage PHP](../code/composer.lock), [verrouillage JS](../code/pnpm-lock.yaml) et [images Docker](../environnement/Dockerfile) |
 | Comment vérifier le résultat ? | [Tests isolés](testing.md) et contrôles ciblés du diff |
-| Quels volumes et permissions sont concernés ? | [Montages Compose](../docker-compose.yml), [garde du disque](../environnement/scripts/data-mount.sh) et [permissions fix](../environnement/scripts/permissions.sh) |
+| Quels volumes et permissions sont concernés ? | [Montages Compose](../docker-compose.yml), [garde du disque](../environnement/scripts/storage-common.sh) et [permissions fix](../environnement/scripts/permissions.sh) |
 | Une publication implique-t-elle un déploiement ? | [Workflow ARM64](../.github/workflows/arm64-images.yml) et [procédure serveur](deployment.md) |
 
 Dans une demande à un agent, préciser le résultat attendu, la cible et les données de test. Exemple de demande pour le développement local :
@@ -25,7 +25,7 @@ Le fichier `.codex/hooks.json` configure un relevé au début du tour et une vé
 
 Le hook utilise Git et Node.js disponibles sur le poste de l'agent, sans installer de dépendance. Il ne conserve ni contenu de fichier ni texte de conversation : un état temporaire contenant des chemins et métadonnées est supprimé à la fin du tour ou à son interruption. Git peut examiner les fichiers suivis pour déterminer leur état. La détection fondée sur Git et les métadonnées n'est pas exhaustive. Le hook ne lance pas de modèle autonome, ne publie rien et ne garantit pas qu'une documentation soit nécessaire ou complète. Les modifications faites hors d'un tour Codex ne déclenchent pas de mise à jour.
 
-Codex charge les hooks du projet de confiance après révision ; ouvrir `/hooks` dans le CLI ou **Settings > Hooks** dans l'application pour les examiner et les autoriser. Une nouvelle session peut être nécessaire. Les essais isolés se lancent avec `node environnement/scripts/test-docs-hook.cjs`.
+Codex charge les hooks du projet de confiance après révision ; ouvrir `/hooks` dans le CLI ou **Settings > Hooks** dans l'application pour les examiner et les autoriser. Une nouvelle session peut être nécessaire. Les essais isolés se lancent avec `node environnement/scripts/test/test-docs-hook.cjs`.
 
 ## Ajouter une fonctionnalité IA au site
 

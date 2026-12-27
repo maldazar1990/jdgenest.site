@@ -3,12 +3,10 @@ JDGENEST.SITE — COMMANDES DOCKER
 
 Depuis la racine du dépôt :
 
-  Windows :      .\jdgenest.ps1 ACTION
-  Linux/macOS :  bash jdgenest.sh ACTION
-  Installé :     jdgenest ACTION
+  task ACTION [-- ARGUMENTS...]
 
-Docker et Compose sont requis. Git Bash est nécessaire pour
-certaines opérations Windows ; OpenSSL sert à générer les secrets.
+Docker et Compose sont requis. Git Bash est nécessaire sous Windows ;
+OpenSSL sert à générer les secrets.
 AMD64 et ARM64 dépendent de la disponibilité des images.
 Sur macOS, utiliser un Bash récent : le Bash 3.2 fourni ne couvre pas
 toutes les fonctions. La garde UUID des disques est réservée à Linux.
@@ -16,7 +14,7 @@ toutes les fonctions. La garde UUID des disques est réservée à Linux.
 CONFIGURATION ET DIAGNOSTIC
 --------------------------
 
-  help                    Afficher cette aide
+  task --list             Afficher les tâches disponibles
   init [OPTION] [FICHIER] Préparer configuration et secrets
   init --help             Afficher les options d'initialisation
   init --check            Contrôler sans modifier les fichiers
@@ -26,12 +24,15 @@ CONFIGURATION ET DIAGNOSTIC
   doctor                  Contrôler les services actifs
   permissions fix         Proposer une correction ciblée des volumes
 
+Dans les exemples ci-dessus et ci-dessous, ajouter « task » devant l'action
+et séparer ses arguments par « -- », par exemple : task init -- --check.
+
 La configuration ordinaire est .env à la racine. Un fichier serveur
 explicite peut être fourni en dernier pour init, config ou status.
 Pour permissions fix, utiliser --env-file FICHIER.
 La variable de session JDGENEST_ENV_FILE sélectionne un fichier existant
-par défaut ; un argument explicite reste prioritaire. Sous PowerShell,
-elle sélectionne le profil serveur comme un fichier explicite.
+par défaut ; un argument explicite reste prioritaire. Sous Windows,
+elle sélectionne le profil explicite comme un fichier fourni.
 
 init --check ne vérifie pas les permissions effectives des volumes.
 permissions fix inspecte le conteneur site existant : ses montages

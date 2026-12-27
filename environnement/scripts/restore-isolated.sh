@@ -2,9 +2,9 @@
 set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+source "$root/environnement/scripts/storage-common.sh"
 if [[ ${1:-} == --task ]]; then
     shift
-    source "$root/environnement/scripts/archive-task-args.sh"
     archive_task_args "$@"
     set -- "${archive_args[@]}"
 fi
@@ -14,10 +14,9 @@ scope=all
 case ${1:-} in --db|--files|--all) scope=${1#--}; shift ;; esac
 
 if [[ $# -ne 2 || ! -f "$1" || ! -d "$2" ]]; then
-    echo 'Usage: jdgenest restore [--env-file FICHIER] DOSSIER_SAUVEGARDE' >&2
+    echo 'Usage : task restore -- [--env-file FICHIER] DOSSIER_SAUVEGARDE' >&2
     exit 64
 fi
-source "$root/environnement/scripts/backup-mount.sh"
 check_backup_mount "$1" "$2"
 project_root="$root"
 settings="$(cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")"

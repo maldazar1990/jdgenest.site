@@ -8,17 +8,6 @@ tasks:
     cmds:
       - '{{.TASK_EXE | shellQuote}} --list'
 
-  _site:
-    internal: true
-    silent: true
-    requires:
-      vars: [ACTION]
-    cmds:
-      - cmd: 'powershell -NoProfile -Command ''$action = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("{{.ACTION | b64enc}}")); $a = ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("{{.CLI_ARGS_LIST | toJson | b64enc}}"))); if ($null -eq $a) { $a = @() }; $config = [Environment]::GetEnvironmentVariable("JDGENEST_ENV_FILE", "Process"); if ($config -and (($action -in "node","composer" -and $a.Count -eq 1) -or ($action -notin "node","composer" -and $a.Count -eq 0))) { $a = @($a) + @($config) }; & ./environnement/scripts/site.ps1 $action @a; exit $LASTEXITCODE'''
-        platforms: [windows]
-      - cmd: 'bash ./environnement/scripts/site.sh {{.ACTION | shellQuote}} {{range .CLI_ARGS_LIST}}{{. | shellQuote}} {{end}}'
-        platforms: [linux, darwin]
-
   _compose-action:
     internal: true
     silent: true
@@ -30,18 +19,7 @@ tasks:
       - cmd: 'bash -c ''set -euo pipefail; root=$1; shift; cd "$root"; source "$root/environnement/scripts/compose-context.sh"; run_task_compose "$@"'' bash {{.ROOT_DIR | shellQuote}} {{.OPERATION | shellQuote}} {{.EXTRA | default "" | shellQuote}} {{.COMPOSE_PROFILE | default "" | shellQuote}} {{.TARGET | default "" | shellQuote}} {{range .CLI_ARGS_LIST}}{{. | shellQuote}} {{end}}'
         platforms: [linux, darwin]
 
-  _release:
-    internal: true
-    silent: true
-    requires:
-      vars: [ACTION]
-    cmds:
-      - cmd: 'powershell -NoProfile -Command ''$action = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("{{.ACTION | b64enc}}")); $a = ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("{{.CLI_ARGS_LIST | toJson | b64enc}}"))); if ($null -eq $a) { $a = @() }; $mode = "default"; if ($a.Count -gt 0 -and ([string]$a[0]).StartsWith("--")) { $mode = ([string]$a[0]).Substring(2); $a = @($a | Select-Object -Skip 1) }; if ($a.Count -gt 1 -or ($a.Count -gt 0 -and ([string]$a[0]).StartsWith("-"))) { [Console]::Error.WriteLine("Options de mise a jour invalides."); exit 64 }; $options = @{ Action = $action; Mode = $mode }; if ($a.Count -gt 0) { $options.Config = $a[0] } elseif ($env:JDGENEST_ENV_FILE) { $options.Config = $env:JDGENEST_ENV_FILE }; & ./environnement/scripts/site.ps1 @options; exit $LASTEXITCODE'''
-        platforms: [windows]
-      - cmd: 'bash ./environnement/scripts/site.sh {{.ACTION | shellQuote}} {{range .CLI_ARGS_LIST}}{{. | shellQuote}} {{end}}'
-        platforms: [linux, darwin]
-
-  _dev-tools:
+  _service:
     internal: true
     silent: true
     requires:
@@ -65,10 +43,10 @@ tasks:
     cmds: [{task: _compose-action, vars: {ACTION: config, OPERATION: config, EXTRA: --quiet, COMPOSE_PROFILE: '', TARGET: ''}}]
   doctor:
     desc: Diagnostiquer les services actifs
-    cmds: [{task: _site, vars: {ACTION: doctor}}]
+    cmds: [{task: _service, vars: {ACTION: doctor}}]
   install:
     desc: Préparer les images publiées et démarrer les services
-    cmds: [{task: _site, vars: {ACTION: install}}]
+    cmds: [{task: _service, vars: {ACTION: install}}]
   build:
     desc: Indiquer que les images sont construites par GitHub Actions
     silent: true
@@ -79,13 +57,13 @@ tasks:
         platforms: [linux, darwin]
   start:
     desc: Démarrer les services
-    cmds: [{task: _site, vars: {ACTION: start}}]
+    cmds: [{task: _service, vars: {ACTION: start}}]
   stop:
     desc: Arrêter les services et les tâches
     cmds: [{task: _compose-action, vars: {ACTION: stop, OPERATION: stop, EXTRA: '', COMPOSE_PROFILE: '', TARGET: ''}}]
   restart:
     desc: Redémarrer les services
-    cmds: [{task: _site, vars: {ACTION: restart}}]
+    cmds: [{task: _service, vars: {ACTION: restart}}]
   status:
     desc: Afficher l'état des services
     cmds: [{task: _compose-action, vars: {ACTION: status, OPERATION: ps, EXTRA: '', COMPOSE_PROFILE: '', TARGET: ''}}]
@@ -94,10 +72,10 @@ tasks:
     cmds: [{task: _compose-action, vars: {ACTION: logs, OPERATION: logs, EXTRA: '--tail=100', COMPOSE_PROFILE: '', TARGET: ''}}]
   update:
     desc: Vérifier ou appliquer une mise à jour
-    cmds: [{task: _release, vars: {ACTION: update}}]
+    cmds: [{task: _service, vars: {ACTION: update}}]
   rollback:
     desc: Réactiver une paire d'images précédente compatible
-    cmds: [{task: _release, vars: {ACTION: rollback}}]
+    cmds: [{task: _service, vars: {ACTION: rollback}}]
   artisan:
     desc: Exécuter Artisan dans le site actif
     silent: true
@@ -108,10 +86,10 @@ tasks:
         platforms: [linux, darwin]
   composer:
     desc: Exécuter une action Composer de développement
-    cmds: [{task: _dev-tools, vars: {ACTION: composer}}]
+    cmds: [{task: _service, vars: {ACTION: composer}}]
   node:
     desc: Exécuter une action Node de développement
-    cmds: [{task: _dev-tools, vars: {ACTION: node}}]
+    cmds: [{task: _service, vars: {ACTION: node}}]
   backup:
     desc: Sauvegarder vers un nouveau dossier
     cmds: [{task: _special, vars: {SCRIPT: backup.sh}}]
@@ -133,10 +111,10 @@ tasks:
     cmds: [{task: _special, vars: {SCRIPT: permissions.sh}}]
   worker:
     desc: Démarrer le worker
-    cmds: [{task: _site, vars: {ACTION: worker}}]
+    cmds: [{task: _service, vars: {ACTION: worker}}]
   scheduler:
     desc: Démarrer le scheduler
-    cmds: [{task: _site, vars: {ACTION: scheduler}}]
+    cmds: [{task: _service, vars: {ACTION: scheduler}}]
   stop-worker:
     desc: Arrêter le worker
     cmds: [{task: _compose-action, vars: {ACTION: stop-worker, OPERATION: stop, EXTRA: '', COMPOSE_PROFILE: worker, TARGET: worker}}]
@@ -148,30 +126,38 @@ tasks:
     cmds: [{task: _special, vars: {SCRIPT: migrate-legacy.sh}}]
   apply:
     desc: Appliquer la configuration sans reconstruire
-    cmds: [{task: _site, vars: {ACTION: apply}}]
+    cmds: [{task: _service, vars: {ACTION: apply}}]
 
   test:
     desc: Vérifier les lanceurs Task et Artisan avec des données synthétiques
     cmds:
       - task: _test-task
       - task: _test-artisan
-      - task: _test-context
+      - task: _test-windows-service
+      - task: _test-release
   _test-task:
     internal: true
     cmds:
-      - cmd: 'powershell -NoProfile -File environnement/scripts/test-task.ps1 -Task {{.TASK_EXE | shellQuote}}'
+      - cmd: 'TASK={{.TASK_EXE | toSlash | shellQuote}} {{.JDGENEST_BASH | default (joinPath (.ProgramFiles | default (.PROGRAMFILES | default "")) "Git" "bin" "bash.exe") | toSlash | shellQuote}} ./environnement/scripts/test/test-task.sh'
         platforms: [windows]
-      - cmd: 'TASK={{.TASK_EXE | shellQuote}} bash environnement/scripts/test-task.sh'
+      - cmd: 'TASK={{.TASK_EXE | shellQuote}} bash environnement/scripts/test/test-task.sh'
         platforms: [linux, darwin]
   _test-artisan:
     internal: true
     cmds:
-      - cmd: 'powershell -NoProfile -File environnement/scripts/test-artisan.ps1'
+      - cmd: '{{.JDGENEST_BASH | default (joinPath (.ProgramFiles | default (.PROGRAMFILES | default "")) "Git" "bin" "bash.exe") | toSlash | shellQuote}} ./environnement/scripts/test/test-artisan.sh'
         platforms: [windows]
-      - cmd: 'JDGENEST_TEST_TASK=1 TASK={{.TASK_EXE | shellQuote}} bash environnement/scripts/test-artisan.sh'
+      - cmd: 'JDGENEST_TEST_TASK=1 TASK={{.TASK_EXE | shellQuote}} bash environnement/scripts/test/test-artisan.sh'
         platforms: [linux, darwin]
-  _test-context:
+  _test-windows-service:
     internal: true
     cmds:
-      - cmd: 'powershell -NoProfile -File environnement/scripts/test-compose-context.ps1 -Task {{.TASK_EXE | shellQuote}}'
+      - cmd: '{{.JDGENEST_BASH | default (joinPath (.ProgramFiles | default (.PROGRAMFILES | default "")) "Git" "bin" "bash.exe") | toSlash | shellQuote}} ./environnement/scripts/test/test-windows-service.sh'
         platforms: [windows]
+  _test-release:
+    internal: true
+    cmds:
+      - cmd: '{{.JDGENEST_BASH | default (joinPath (.ProgramFiles | default (.PROGRAMFILES | default "")) "Git" "bin" "bash.exe") | toSlash | shellQuote}} ./environnement/scripts/test/test-release.sh'
+        platforms: [windows]
+      - cmd: 'bash ./environnement/scripts/test/test-release.sh'
+        platforms: [linux, darwin]

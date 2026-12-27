@@ -19,7 +19,7 @@ if [[ ${1:-} == --task ]]; then
     set -- "$task_settings" "$@"
 fi
 if [[ $# -ne 5 ]]; then
-    echo 'Usage : jdgenest migrate-legacy [--env-file FICHIER] SQL IMAGES STORAGE NOUVEAU_DOSSIER' >&2
+    echo 'Usage : task migrate-legacy -- [--env-file FICHIER] SQL IMAGES STORAGE NOUVEAU_DOSSIER' >&2
     exit 64
 fi
 settings=$1

@@ -26,24 +26,24 @@ prepare_secrets() (
     if [[ $1 == --method ]]; then method=$2; source_dir=$3; shift 3; fi
     local pending=() values=()
     for name in "$@"; do
-        case "$name" in app_key.dpapi|app_key|db_password|db_root|redis_password|mail_password) ;; *) return 64 ;; esac
+        case "$name" in app_key|db_password|db_root|redis_password|mail_password) ;; *) return 64 ;; esac
         if [[ -e "$dir/$name" || -L "$dir/$name" ]]; then
             [[ ! -L "$dir/$name" && -f "$dir/$name" && -s "$dir/$name" && -r "$dir/$name" ]] || {
                 echo "Secret existant invalide : $name" >&2; return 1
             }
             continue
         fi
-        key="SECRET_$(printf '%s' "${name%.dpapi}" | tr '[:lower:]' '[:upper:]')"
+        key="SECRET_$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')"
         value=
         case $method in
             generate)
                 case $name in
-                    app_key|app_key.dpapi) value=$(openssl rand -base64 32); value="base64:$value" ;;
+                    app_key) value=$(openssl rand -base64 32); value="base64:$value" ;;
                     mail_password) echo 'Fournir le mot de passe SMTP séparément.' >&2; return 1 ;;
                     *) value=$(openssl rand -hex 32) ;;
                 esac ;;
             from-dir)
-                path="$source_dir/${name%.dpapi}"
+                path="$source_dir/$name"
                 [[ -f $path && ! -L $path && -r $path ]] || { echo "Source invalide : $name" >&2; return 1; }
                 value=$(cat -- "$path")
                 value=${value%$'\r'} ;;
@@ -52,18 +52,13 @@ prepare_secrets() (
                 IFS= read -rs -p "Confirmer $name : " confirm; echo >&2
                 [[ $value == "$confirm" ]] || { echo 'Saisies différentes.' >&2; return 1; } ;;
             from-env)
-                [[ $name != app_key.dpapi ]] || { echo 'Clé DPAPI absente. Utiliser init --secrets.' >&2; return 1; }
                 read_setting ;;
             *) return 64 ;;
         esac
         if [[ $value == *$'\n'* || $value == *$'\r'* || ! $value =~ [^[:space:]] ]] ||
            [[ $name == redis_password && ! $value =~ ^[a-fA-F0-9]+$ ]] ||
-           [[ ${name%.dpapi} == app_key && ! $value =~ ^base64:[A-Za-z0-9+/]{43}=$ ]]; then
+           [[ $name == app_key && ! $value =~ ^base64:[A-Za-z0-9+/]{43}=$ ]]; then
             echo "Secret absent ou invalide : $name ($key)" >&2; return 1
-        fi
-        if [[ $name == app_key.dpapi ]]; then
-            value=$(printf '%s\n' "$value" | powershell.exe -NoProfile -NonInteractive -File "$(cygpath -w "$(dirname "$0")/protect-key.ps1")")
-            [[ -n $value ]] || return 1
         fi
         pending+=("$name")
         values+=("$value")

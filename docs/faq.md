@@ -2,7 +2,7 @@
 
 [Accueil](../README.md) · [Toutes les commandes](commandes.md) · [Dépannage](troubleshooting.md)
 
-Les exemples de développement utilisent PowerShell depuis la racine du dépôt. Les exemples de production Linux utilisent Bash et un fichier de configuration explicite. Quand une commande commence par `Push-Location code`, elle travaille dans l’application Laravel. `Pop-Location` revient à la racine.
+Les exemples de développement utilisent Git Bash depuis la racine du dépôt. Les exemples de production Linux utilisent Bash et un fichier de configuration explicite. Quand une commande commence par `pushd code`, elle travaille dans l’application Laravel. `popd` revient à la racine.
 
 | Je veux… | Réponse |
 |---|---|
@@ -20,7 +20,7 @@ Les exemples de développement utilisent PowerShell depuis la racine du dépôt.
 
 ### Quels outils dois-je installer sur mon poste ?
 
-Pour [installer le site en développement](../README.md#installer-en-développement), utiliser Git pour Windows, PowerShell et Docker Desktop en mode Linux. GitHub construit les images à partir des versions verrouillées ; le poste les télécharge depuis GHCR.
+Pour [installer le site en développement](../README.md#installer-en-développement), utiliser Git pour Windows avec Git Bash et Docker Desktop en mode Linux. GitHub construit les images à partir des versions verrouillées ; le poste les télécharge depuis GHCR.
 
 Pour **changer les dépendances**, les exemples ci-dessous utilisent aussi les outils suivants sur le poste ou dans un environnement de développement compatible ayant accès en écriture à `code/`.
 
@@ -28,24 +28,24 @@ Pour **changer les dépendances**, les exemples ci-dessous utilisent aussi les o
 |---|---|
 | Ajouter un paquet JavaScript | Node.js 24 et pnpm 12.30.1, comme dans le [Dockerfile](../environnement/Dockerfile) |
 | Ajouter un paquet PHP ou mettre Laravel à jour | Composer 2 et PHP 8.6 avec les extensions du [projet](../code/composer.json) |
-| Exécuter Artisan sur le site démarré | Le lanceur PowerShell suffit |
+| Exécuter Artisan sur le site démarré | Utiliser task artisan depuis Git Bash |
 
 Les lanceurs proposent des conteneurs d'outillage Node et Composer en développement. Leurs images sont publiées par GitHub ; les dépendances de test utilisent des volumes dédiés. Voir [développement](development.md#outils-interactifs-isolés).
 
 ### Le projet est déjà installé. Comment reprendre ?
 
-```powershell
-.\jdgenest.ps1 start
-.\jdgenest.ps1 status
+```bash
+task start
+task status
 ```
 
-Ouvrir [le site local](http://127.0.0.1:8000). En cas de problème, lancer `.\jdgenest.ps1 doctor`. Pour fermer la session, utiliser `.\jdgenest.ps1 stop`.
+Ouvrir [le site local](http://127.0.0.1:8000). En cas de problème, lancer `task doctor`. Pour fermer la session, utiliser `task stop`.
 
 ### Où changer une variable de configuration ?
 
 Le `.env` à la racine fournit les paramètres à Compose. Pour ajouter une variable, la documenter dans [le modèle](../.env.example), la transmettre au service concerné dans [docker-compose.yml](../docker-compose.yml) et la lire avec `env()` dans un fichier de [configuration Laravel](../code/config). Dans le code applicatif, utiliser `config()`. Vérifier aussi [les tâches de fond](../environnement/async.yml) si elles utilisent ce réglage.
 
-Après une modification des paramètres Compose, utiliser `.\jdgenest.ps1 apply`. Pour un secret manquant, ouvrir `.\jdgenest.ps1 init --secrets`. L’assistant conserve les fichiers existants. Voir le [guide des secrets](secrets.md).
+Après une modification des paramètres Compose, utiliser `task apply`. Pour un secret manquant, ouvrir `task init -- --secrets`. L’assistant conserve les fichiers existants. Voir le [guide des secrets](secrets.md).
 
 ## Installation et restauration sous Linux
 
@@ -77,10 +77,10 @@ cd jdgenest.site
 git submodule update --init --recursive
 git status -sb
 git submodule status --recursive
-bash installer-jdgenest.sh
+task --list
 ```
 
-Remplacer URL_DU_DEPOT par l'adresse réelle. Recharger le profil indiqué par l'installateur ou ouvrir un nouveau terminal. `bash ./jdgenest.sh help` fonctionne sans alias. Pour restaurer une version précise, sélectionner une révision compatible et ses sous-modules avant la compilation. Pour les mises à jour, utiliser une branche suivie par Git, sans changements locaux.
+Remplacer URL_DU_DEPOT par l'adresse réelle et installer Go Task avant d'utiliser les commandes. Pour restaurer une version précise, sélectionner une révision compatible et ses sous-modules avant la compilation. Pour les mises à jour, utiliser une branche suivie par Git, sans changements locaux.
 
 ### Où conserver la configuration ?
 
@@ -121,7 +121,7 @@ Conserver aussi les paramètres MariaDB, Redis, sessions, SMTP, cache, files d'a
 ### Comment créer les secrets avec les scripts ?
 
 ```bash
-jdgenest init --help
+task init -- --help
 ```
 
 | Mode | Utilisation |
@@ -138,7 +138,7 @@ jdgenest init --help
 Nouvelle installation :
 
 ```bash
-jdgenest init --fresh /etc/jdgenest/site.prod.defaults
+task init -- --fresh /etc/jdgenest/site.prod.defaults
 ```
 
 Le dossier de secrets doit être nouveau pour `--fresh` dans le script examiné : ne pas le créer avant cette commande. La génération est refusée si des volumes cibles existent ou ne peuvent pas être vérifiés. Ne jamais contourner cette protection pour une restauration.
@@ -146,8 +146,8 @@ Le dossier de secrets doit être nouveau pour `--fresh` dans le script examiné 
 Pour une restauration :
 
 ```bash
-jdgenest init --from-dir /chemin/vers/secrets-originaux /etc/jdgenest/site.prod.defaults
-jdgenest init --check /etc/jdgenest/site.prod.defaults
+task init -- --from-dir /chemin/vers/secrets-originaux /etc/jdgenest/site.prod.defaults
+task init -- --check /etc/jdgenest/site.prod.defaults
 ```
 
 Les fichiers attendus en mode file sont `app_key`, `db_password`, `db_root`, `redis_password` et éventuellement `mail_password`. Vérifier les permissions selon l'assistant et les UID des conteneurs. Ne pas afficher les valeurs, ni les enregistrer dans Git. L'ancienne APP_KEY est indispensable aux données chiffrées existantes (MFA notamment). Une rotation de mot de passe MariaDB nécessite aussi de modifier les comptes dans MariaDB : changer un fichier secret ne suffit pas.
@@ -155,10 +155,10 @@ Les fichiers attendus en mode file sont `app_key`, `db_password`, `db_root`, `re
 ### Comment installer sans sauvegarde ?
 
 ```bash
-jdgenest config /etc/jdgenest/site.prod.defaults
-jdgenest init --check /etc/jdgenest/site.prod.defaults
-jdgenest install /etc/jdgenest/site.prod.defaults
-jdgenest doctor /etc/jdgenest/site.prod.defaults
+task config -- /etc/jdgenest/site.prod.defaults
+task init -- --check /etc/jdgenest/site.prod.defaults
+task install -- /etc/jdgenest/site.prod.defaults
+task doctor -- /etc/jdgenest/site.prod.defaults
 ```
 
 L'installation ne lance pas les migrations SQL. Vérifier puis appliquer les migrations sur la base neuve, et suivre la procédure applicative de création du premier administrateur. Ne pas utiliser des fixtures de développement en production. La commande exacte de création d'administrateur reste à vérifier dans le code.
@@ -174,9 +174,9 @@ Une sauvegarde complète contient `database.sql.gz`, `images.tar.gz`, `storage.t
 Préparer les images GHCR de la révision compatible avant la restauration, selon le guide de déploiement.
 
 ```bash
-jdgenest config /etc/jdgenest/site.prod.defaults
-jdgenest init --check /etc/jdgenest/site.prod.defaults
-jdgenest restore --env-file /etc/jdgenest/site.prod.defaults --all /chemin/sauvegarde
+task config -- /etc/jdgenest/site.prod.defaults
+task init -- --check /etc/jdgenest/site.prod.defaults
+task restore -- --env-file /etc/jdgenest/site.prod.defaults --all /chemin/sauvegarde
 ```
 
 La restauration crée un projet isolé `jdg-restore-...` et conserve ses volumes. Elle ne démarre pas le site ni les traitements automatiques. Ne pas restaurer directement par-dessus une base active. Si l'import échoue, conserver les journaux, identifier les volumes partiels et ne pas les activer.
@@ -197,7 +197,7 @@ du -sh "$HOME/migration_sources/"*
 Adapter les chemins à la structure réelle. Dans la migration du 25 décembre, les images étaient directement dans `images`, mais le stockage dans `storage/storage`.
 
 ```bash
-jdgenest migrate-legacy --env-file /etc/jdgenest/site.prod.defaults \
+task migrate-legacy -- --env-file /etc/jdgenest/site.prod.defaults \
   /chemin/database.sql "$HOME/migration_sources/images" \
   "$HOME/migration_sources/storage/storage" "$HOME/migration_nouvelle"
 ```
@@ -216,7 +216,7 @@ docker volume ls
 Arrêter les services de production existants si présents, pendant la fenêtre de maintenance, puis arrêter la MariaDB isolée si elle tourne. Ne jamais partager simultanément un volume MariaDB entre deux instances.
 
 ```bash
-jdgenest stop /etc/jdgenest/site.prod.defaults
+task stop -- /etc/jdgenest/site.prod.defaults
 docker stop jdg-restore-dd96beff5fc50271-db-1
 ```
 
@@ -229,9 +229,9 @@ STORAGE_VOLUME=jdg-restore-dd96beff5fc50271_storage
 ```
 
 ```bash
-jdgenest config /etc/jdgenest/site.prod.defaults
-jdgenest start /etc/jdgenest/site.prod.defaults
-jdgenest doctor /etc/jdgenest/site.prod.defaults
+task config -- /etc/jdgenest/site.prod.defaults
+task start -- /etc/jdgenest/site.prod.defaults
+task doctor -- /etc/jdgenest/site.prod.defaults
 docker inspect jdgenest-db-1 jdgenest-site-1 --format '{{.Name}}{{range .Mounts}}{{println}}{{.Name}} -> {{.Destination}}{{end}}'
 ```
 
@@ -240,14 +240,14 @@ Confirmer les trois volumes. Si les images n'existent pas, utiliser `install` ap
 ### Comment vérifier les migrations et l'authentification ?
 
 ```bash
-jdgenest artisan --env-file /etc/jdgenest/site.prod.defaults migrate:status
-jdgenest artisan --env-file /etc/jdgenest/site.prod.defaults migrate --pretend
+task artisan -- --env-file /etc/jdgenest/site.prod.defaults migrate:status
+task artisan -- --env-file /etc/jdgenest/site.prod.defaults migrate --pretend
 ```
 
 Examiner les migrations et les tester sur une copie isolée. Après sauvegarde et autorisation, appliquer les migrations nécessaires pendant la maintenance :
 
 ```bash
-jdgenest artisan --env-file /etc/jdgenest/site.prod.defaults migrate --force
+task artisan -- --env-file /etc/jdgenest/site.prod.defaults migrate --force
 ```
 
 Vérifier les articles, images, comptes, MFA, formulaires, messages administratifs et les opérations d'écriture. Ne pas utiliser `migrate:fresh` ou `db:wipe`. Si le lanceur échoue, diagnostiquer la configuration et les secrets sans les afficher ; voir [Dépannage](troubleshooting.md).
@@ -291,12 +291,12 @@ sudo grep -RnE 'jdgenest|artisan' /etc/crontab /etc/cron.d/
 Commenter uniquement les anciennes tâches `artisan schedule:run` et `artisan queue:work` du site natif. Conserver les tâches des autres applications. Attendre la fin des traitements existants (`pgrep -af '/var/www/jdgenestsite/artisan'`). Le délai `--max-time=60` ne garantit pas l'interruption d'un job long ; ne pas tuer brutalement un traitement.
 
 ```bash
-jdgenest worker /etc/jdgenest/site.prod.defaults
-jdgenest scheduler /etc/jdgenest/site.prod.defaults
-jdgenest status /etc/jdgenest/site.prod.defaults
+task worker -- /etc/jdgenest/site.prod.defaults
+task scheduler -- /etc/jdgenest/site.prod.defaults
+task status -- /etc/jdgenest/site.prod.defaults
 docker logs --tail 50 jdgenest-worker-1
 docker logs --tail 50 jdgenest-scheduler-1
-jdgenest artisan --env-file /etc/jdgenest/site.prod.defaults schedule:list
+task artisan -- --env-file /etc/jdgenest/site.prod.defaults schedule:list
 ```
 
 Vérifier après plusieurs cycles que les conteneurs restent actifs, que les jobs sont traités et qu'aucun traitement n'est dupliqué. Vérifier les politiques de redémarrage Docker et tester un redémarrage planifié du serveur.
@@ -313,7 +313,7 @@ ROOT=/home/jdgenest/hdd8tb/jdgenest.site
 CONFIG=/etc/jdgenest/site.prod.defaults
 BACKUP=/home/jdgenest/hdd4tb/backupsql/docker
 cd "$ROOT"
-bash ./jdgenest.sh backup --env-file "$CONFIG" --all "$BACKUP/docker_$(date +%Y%m%d_%H%M%S)"
+task backup -- --env-file "$CONFIG" --all "$BACKUP/docker_$(date +%Y%m%d_%H%M%S)"
 ```
 
 Le dossier parent doit exister et être privé ; le dossier de destination doit être nouveau. Vérifier que le disque de sauvegarde est monté avant d'écrire (adapter `mountpoint -q` au vrai point de montage). Tester le script sous le compte qui l'exécutera. Les copies SQL et fichiers sont successives : prévoir une fenêtre sans écriture, y compris les workers, pour garantir leur cohérence. Une sauvegarde automatique sans cette fenêtre n'offre pas cette garantie.
@@ -324,19 +324,19 @@ Exemple de crontab root sur le serveur actuel, après validation du script et de
 0 0 * * 7 /usr/local/bin/backup-sd-to-hdd.fish >> /var/log/backup-sd.log 2>&1
 0 1 * * 7 /usr/sbin/runuser -u jdgenest -- /usr/local/bin/backup_jdgenest.sh >> /var/log/backup_jdgenest.log 2>&1
 50 2 * * 7 /usr/local/bin/backup-vaultwarden.sh >> /var/log/backup-vaultwarden.log 2>&1
-0 4 * * 7 /usr/sbin/runuser -u jdgenest -- /bin/bash /home/jdgenest/hdd8tb/jdgenest.site/jdgenest.sh update --check /etc/jdgenest/site.prod.defaults >> /var/log/update_jdgenest.log 2>&1
+0 4 * * 7 /usr/sbin/runuser -u jdgenest -- /chemin/absolu/vers/task --dir /home/jdgenest/hdd8tb/jdgenest.site update -- --check /etc/jdgenest/site.prod.defaults >> /var/log/update_jdgenest.log 2>&1
 ```
 
-Vérifier les chemins des exécutables, les permissions, la disponibilité des disques et les horaires. Utiliser un verrou commun (par exemple flock) pour empêcher le chevauchement sauvegarde/déploiement. Configurer la rotation des journaux et surveiller les codes de retour. Ne pas automatiser les déploiements tant que les migrations et le retour arrière ne sont pas maîtrisés.
+Adapter le chemin absolu de Task et migrer séparément toute tâche planifiée qui invoque l'ancien lanceur. Vérifier les chemins des exécutables, les permissions, la disponibilité des disques et les horaires. Utiliser un verrou commun (par exemple flock) pour empêcher le chevauchement sauvegarde/déploiement. Configurer la rotation des journaux et surveiller les codes de retour. Ne pas automatiser les déploiements tant que les migrations et le retour arrière ne sont pas maîtrisés.
 
 Sauvegarder séparément et de façon chiffrée `/etc/jdgenest/`, les identifiants Cloudflare et la révision Git. Garder une copie hors serveur, définir une rétention et tester régulièrement la restauration. Ne pas supprimer automatiquement les anciennes sauvegardes avant d'avoir validé la nouvelle.
 
 ### Comment mettre à jour le site sans tout redémarrer ?
 
 ```bash
-jdgenest update --check /etc/jdgenest/site.prod.defaults
-jdgenest update /etc/jdgenest/site.prod.defaults
-jdgenest doctor /etc/jdgenest/site.prod.defaults
+task update -- --check /etc/jdgenest/site.prod.defaults
+task update -- /etc/jdgenest/site.prod.defaults
+task doctor -- /etc/jdgenest/site.prod.defaults
 ```
 
 Le lanceur récupère les deux images publiées, sauvegarde avant activation si configuré, recrée site/web et les traitements actifs sans redémarrer leurs dépendances, puis vérifie la santé. Il ne lance pas les migrations. Prévoir une fenêtre de maintenance pour les changements incompatibles de schéma et utiliser les images publiées de la révision et de l'architecture compatibles.
@@ -346,7 +346,7 @@ Le lanceur récupère les deux images publiées, sauvegarde avant activation si 
 ### Comment revenir en arrière ?
 
 ```bash
-jdgenest rollback --confirm-compatible /etc/jdgenest/site.prod.defaults
+task rollback -- --confirm-compatible /etc/jdgenest/site.prod.defaults
 ```
 
 Le rollback réactive les images précédentes si elles sont disponibles. Il ne restaure pas la base ni les fichiers et ne garantit pas la compatibilité avec une migration SQL récente. En cas d'incompatibilité, arrêter les écritures et restaurer une sauvegarde cohérente dans des volumes isolés. Évaluer les données créées depuis la sauvegarde avant la bascule. Conserver les anciennes images, volumes et secrets jusqu'à validation.
@@ -394,7 +394,7 @@ Le rollback réactive les images précédentes si elles sont disponibles. Il ne 
 - [ ] Sauvegardes et vérifications de mises à jour planifiées et testées.
 - [ ] Retour arrière documenté et copie hors serveur disponible.
 
-Cette procédure est à tester sur un serveur vierge avant de la considérer comme un plan de reprise validé. Les scripts peuvent évoluer : vérifier `jdgenest help`, `jdgenest init --help` et les guides du dépôt pour la révision déployée.
+Cette procédure est à tester sur un serveur vierge avant de la considérer comme un plan de reprise validé. Les scripts peuvent évoluer : vérifier `task --list`, `task init -- --help` et les guides du dépôt pour la révision déployée.
 
 ## Pages et styles
 
@@ -415,8 +415,8 @@ Les [entrées Vite](../code/vite.config.js) séparent le site public de l’admi
 
 Pour voir les modifications pendant le développement, démarrer Vite depuis la racine :
 
-```powershell
-.\jdgenest.ps1 node start
+```bash
+task node -- start
 ```
 
 Vérifier la page concernée, puis arrêter Vite avec `node stop`. Les assets distribués sont compilés par GitHub après publication sur `dev`. Les fichiers dans `public/build` sont générés ; modifier uniquement les sources.
@@ -459,11 +459,11 @@ Ne jamais exposer la clé dans une variable `VITE_*`, le JavaScript, une propri�
 
 Le projet utilise **pnpm**. Par exemple, pour installer `dayjs` depuis le registre npm et modifier seulement le manifeste et le verrouillage sur le poste, utiliser les commandes suivantes.
 
-```powershell
-Push-Location code
+```bash
+pushd code
 pnpm --version
 pnpm add dayjs --lockfile-only --ignore-scripts
-Pop-Location
+popd
 ```
 
 Importer ensuite le paquet dans le fichier JavaScript concerné.
@@ -484,11 +484,11 @@ Vérifier ensemble `code/package.json`, `code/pnpm-lock.yaml` et les sources mod
 
 Exemple avec `league/commonmark`. Si cette bibliothèque existe déjà comme dépendance indirecte, la commande en fait une dépendance directe du projet.
 
-```powershell
-Push-Location code
+```bash
+pushd code
 composer require league/commonmark --no-install --no-scripts
 composer validate
-Pop-Location
+popd
 ```
 
 Vérifier les changements de `code/composer.json` et `code/composer.lock`, puis publier la révision et actualiser les images après la réussite de GitHub Actions. L’option `--no-install` laisse la CI installer les versions verrouillées. Pour retirer le paquet, utiliser `composer remove league/commonmark --no-install --no-scripts` depuis `code/`.
@@ -503,31 +503,31 @@ Vérifier les changements de `code/composer.json` et `code/composer.lock`, puis 
 
 ### Comment mettre à jour Laravel dans la version majeure actuelle ?
 
-Le [manifeste PHP](../code/composer.json) demande Laravel `^13.0`. Vérifier la version exécutée avec `.\jdgenest.ps1 artisan --version`. Depuis une branche de travail, commencer par une simulation.
+Le [manifeste PHP](../code/composer.json) demande Laravel `^13.0`. Vérifier la version exécutée avec `task artisan -- --version`. Depuis une branche de travail, commencer par une simulation.
 
-```powershell
-Push-Location code
+```bash
+pushd code
 composer show --locked laravel/framework
 composer update laravel/framework --with-all-dependencies --dry-run --no-scripts
-Pop-Location
+popd
 ```
 
 Si les changements proposés conviennent, mettre à jour le fichier de verrouillage, publier la révision et attendre la construction GitHub avant d'actualiser les images.
 
-```powershell
-Push-Location code
+```bash
+pushd code
 composer update laravel/framework --with-all-dependencies --no-install --no-scripts
 composer validate
-Pop-Location
-.\jdgenest.ps1 update
-.\jdgenest.ps1 artisan --version
+popd
+task update
+task artisan -- --version
 ```
 
 Examiner le diff du verrouillage, les migrations et les [tests isolés](testing.md). Vérifier en particulier les connexions, les formulaires Livewire et les tâches de fond.
 
 ### Et pour changer de version majeure ?
 
-Consulter le guide de mise à niveau Laravel correspondant à la version cible. Vérifier PHP, Livewire, Fortify et les autres paquets avant de modifier les contraintes. Adapter le code et les tests, puis répéter la simulation. La commande `jdgenest update` déploie une révision Git avec ses versions verrouillées. Elle ne choisit pas une nouvelle version de Laravel.
+Consulter le guide de mise à niveau Laravel correspondant à la version cible. Vérifier PHP, Livewire, Fortify et les autres paquets avant de modifier les contraintes. Adapter le code et les tests, puis répéter la simulation. La commande `task update --` déploie une révision Git avec ses versions verrouillées. Elle ne choisit pas une nouvelle version de Laravel.
 
 ## Base de données
 
@@ -567,13 +567,13 @@ Cet exemple crée des notes indépendantes. Pour relier chaque note à un articl
 
 Les migrations sont copiées dans l’image. Reconstruire et vérifier la cible avant tout changement de données.
 
-```powershell
-.\jdgenest.ps1 update
-.\jdgenest.ps1 artisan migrate:status
-.\jdgenest.ps1 artisan migrate --pretend
+```bash
+task update
+task artisan -- migrate:status
+task artisan -- migrate --pretend
 ```
 
-Examiner **toutes** les migrations en attente. La prévisualisation SQL ne remplace pas un essai sur une base isolée. Sur une base de développement prévue pour ce changement, après validation et sauvegarde si elle contient des données, exécuter `.\jdgenest.ps1 artisan migrate`, puis vérifier à nouveau `migrate:status`.
+Examiner **toutes** les migrations en attente. La prévisualisation SQL ne remplace pas un essai sur une base isolée. Sur une base de développement prévue pour ce changement, après validation et sauvegarde si elle contient des données, exécuter `task artisan -- migrate`, puis vérifier à nouveau `migrate:status`.
 
 ### Et pour ajouter une colonne à une table existante ?
 
@@ -593,7 +593,7 @@ Prévoir la méthode `down()` et examiner les conséquences avant de l’exécut
 
 1. Vérifier les fichiers sources, les manifestes et les verrouillages modifiés, puis lancer les tests adaptés.
 2. Après revue et publication sur `main`, attendre le succès des images multiplateformes dans GHCR.
-3. Depuis le serveur, comparer la révision avec `bash jdgenest.sh update --check /etc/jdgenest/site.prod.defaults`. Examiner les migrations et préparer la fenêtre sans écriture.
+3. Depuis le serveur, comparer la révision avec `task update -- --check /etc/jdgenest/site.prod.defaults`. Examiner les migrations et préparer la fenêtre sans écriture.
 4. Après autorisation, suivre le [guide de mise à jour](deployment.md#mise-à-jour-des-images). Les migrations et la restauration des données restent des opérations séparées.
 
 Le serveur récupère les images compilées sur GHCR. En développement, Vite peut servir les modifications frontend locales avant leur publication.

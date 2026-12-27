@@ -1,13 +1,13 @@
 JDGENEST — INITIALISATION ET SECRETS
 ===================================
 
-  jdgenest init [OPTION] [FICHIER]
-  jdgenest init --import-laravel FICHIER
+  task init -- [OPTION] [FICHIER]
+  task init -- --import-laravel FICHIER
 
 Sans fichier explicite, init utilise /etc/jdgenest/site.prod.defaults
 s'il existe, sinon le .env du dépôt. SITE_ENV ou APP_ENV choisit le
 profil : local/dev/development ou production/prod. Sous Windows local,
-utiliser PowerShell ; certaines opérations exigent Git Bash.
+utiliser Git Bash et Go Task.
 
 OPTIONS
 -------
@@ -48,10 +48,10 @@ remplace pas les fichiers non vides. En mode env, SECRET_APP_KEY est requis.
 EXEMPLES
 --------
 
-  jdgenest init --check
-  jdgenest init --from-env /etc/jdgenest/site.prod.defaults
-  jdgenest init --from-dir /chemin/secrets /etc/jdgenest/site.prod.defaults
-  jdgenest init --migration /etc/jdgenest/site.prod.defaults
+  task init -- --check
+  task init -- --from-env /etc/jdgenest/site.prod.defaults
+  task init -- --from-dir /chemin/secrets /etc/jdgenest/site.prod.defaults
+  task init -- --migration /etc/jdgenest/site.prod.defaults
 
 Ne pas versionner les secrets ; limiter l'accès aux fichiers privés et
 sauvegarder les secrets séparément. init --check ne vérifie pas les accès

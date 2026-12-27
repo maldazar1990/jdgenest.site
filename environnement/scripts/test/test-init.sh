@@ -2,7 +2,7 @@
 # Synthetic menu tests. No Docker daemon or real project configuration.
 set -euo pipefail
 umask 077
-scripts=$(cd "$(dirname "$0")" && pwd)
+scripts=$(cd "$(dirname "$0")/.." && pwd)
 root=$(cd "$scripts/../.." && pwd)
 source "$scripts/secrets-menu.sh"
 work=$(mktemp -d)

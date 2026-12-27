@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source "$(dirname "$0")/backup-mount.sh"
+source "$(dirname "$0")/../storage-common.sh"
 fixture=$(mktemp -d)
 trap 'rm -rf -- "$fixture"' EXIT
 mkdir "$fixture/disk" "$fixture/disk/archive" "$fixture/outside"

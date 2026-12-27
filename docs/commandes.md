@@ -4,7 +4,9 @@
 
 ## Choisir le lanceur
 
-Une première interface Go Task est disponible avec Task 3.55.0 : `task --list` affiche les actions. Depuis la racine, par exemple :
+L'interface Go Task est disponible avec Task 3.55.0 : `task --list` affiche les actions. Depuis la racine, par exemple :
+
+Les scripts Bash et leurs tests nécessitent Bash 4.4 ou une version plus récente ; le Bash 3.2 fourni avec macOS ne suffit pas. Sous Windows, utiliser Git Bash et un moteur Docker Desktop Linux.
 
 ```text
 task init -- --check
@@ -13,24 +15,18 @@ task artisan -- --version
 task composer -- version
 ```
 
-Les arguments des lanceurs suivent `--` et conservent leurs règles habituelles de sélection de configuration. Utiliser `task --exit-code ...` si un script doit récupérer exactement le code de retour de la commande ; sans cette option, Task renvoie son propre code d'erreur. `config`, `status`, `logs`, `stop`, `stop-worker` et `stop-scheduler` appellent Compose avec une sélection de configuration partagée. Les autres tâches appellent les scripts spécialisés ou les scripts de services existants, sans passer par les lanceurs racine. `task build` indique que la compilation est faite par GitHub Actions. Cette interface est en cours de migration : certaines actions de services et de mise à jour utilisent encore PowerShell sous Windows. Sous Windows PowerShell 5.1, la transmission à un programme natif peut altérer les arguments vides ou contenant des guillemets internes ; pour ces cas, lancer `task` depuis Git Bash. Ne pas transmettre de secrets en arguments.
+Les arguments des tâches suivent `--`. Utiliser `task --exit-code ...` si un script doit récupérer exactement le code de retour de la commande ; sans cette option, Task renvoie son propre code d'erreur. `config`, `status`, `logs`, `stop`, `stop-worker` et `stop-scheduler` appellent Compose avec une sélection de configuration partagée. Les autres tâches appellent les scripts Bash spécialisés. `task build` indique que la compilation est faite par GitHub Actions. Ne pas transmettre de secrets en arguments.
 
-Depuis la racine, utiliser `.\jdgenest.ps1 ACTION` sous Windows ou `bash jdgenest.sh ACTION` sous Linux. Les exemples `jdgenest` supposent le lanceur installé. Sous Windows, le profil local utilise Docker Desktop ; certaines commandes exigent Git Bash.
+Depuis la racine, utiliser `task ACTION`. Sous Windows, le profil local utilise Docker Desktop et Git Bash.
 
 La configuration ordinaire est `.env` à la racine. Un fichier explicite sélectionne une configuration serveur. Pour `init`, si aucun fichier n'est fourni, `/etc/jdgenest/site.prod.defaults` est prioritaire s'il existe ; les autres commandes présentées ci-dessous utilisent `.env` par défaut.
 
 Pour réutiliser un fichier existant pendant une session, définir la variable
 de l'environnement du terminal avant d'appeler le lanceur :
 
-```powershell
-$env:JDGENEST_ENV_FILE = 'D:\chemin\site.defaults'
-.\jdgenest.ps1 artisan migrate:status
-Remove-Item Env:JDGENEST_ENV_FILE  # revenir au comportement par défaut
-```
-
 ```bash
 export JDGENEST_ENV_FILE=/chemin/site.defaults
-bash jdgenest.sh status
+task status
 unset JDGENEST_ENV_FILE
 ```
 
@@ -38,8 +34,8 @@ La variable est lue par le lanceur, pas dans le fichier `.env`. Un fichier
 fourni explicitement reste prioritaire ; les opérations nécessitant une
 configuration refusent un fichier sélectionné absent. Elle s'applique aux actions, à Artisan, aux sauvegardes,
 à la restauration et à l'initialisation, sauf `init --help` et
-`init --import-laravel` dont l'argument est un fichier source. Sous PowerShell,
-la variable sélectionne le même profil serveur qu'un fichier explicite : elle
+`init --import-laravel` dont l'argument est un fichier source. Sous Windows,
+la variable sélectionne le même profil explicite qu'un fichier fourni : elle
 peut cibler un autre projet que la dev Windows. Vérifier la cible avant toute
 commande qui modifie des services ou des données.
 
@@ -47,7 +43,7 @@ commande qui modifie des services ou des données.
 
 | Commande | Effet |
 |---|---|
-| `help`, `init --help` | Affiche l'aide générale ou l'aide des secrets. |
+| `task --list`, `task init -- --help` | Affiche les tâches ou l'aide des secrets. |
 | `init [OPTION] [FICHIER]` | Prépare la configuration et les secrets ; `--check` contrôle sans modification. Voir [secrets](secrets.md). |
 | `config` | Valide la configuration Compose. |
 | `install` | Télécharge les images publiées et démarre les services, sans migration automatique. |
@@ -67,12 +63,12 @@ La correction `permissions fix` exige un conteneur site existant et l'arrêt des
 Pour `init`, `config`, `status`, `doctor`, `install`, `start` ou `update`, placer le fichier en dernier. Pour Artisan, `permissions fix`, `backup`, `restore` et `migrate-legacy`, utiliser `--env-file` avant les autres arguments.
 
 ```bash
-jdgenest init --check /etc/jdgenest/site.defaults
-jdgenest doctor /etc/jdgenest/site.defaults
-jdgenest artisan --env-file /etc/jdgenest/site.defaults migrate:status
-jdgenest permissions fix --env-file /etc/jdgenest/site.defaults
-jdgenest backup --env-file /etc/jdgenest/site.defaults --all /chemin/nouveau-dossier
-jdgenest restore --env-file /etc/jdgenest/site.defaults --all /chemin/archive
+task init -- --check /etc/jdgenest/site.defaults
+task doctor -- /etc/jdgenest/site.defaults
+task artisan -- --env-file /etc/jdgenest/site.defaults migrate:status
+task permissions -- fix --env-file /etc/jdgenest/site.defaults
+task backup -- --env-file /etc/jdgenest/site.defaults --all /chemin/nouveau-dossier
+task restore -- --env-file /etc/jdgenest/site.defaults --all /chemin/archive
 ```
 
 ## Mise à jour et retour arrière
@@ -93,12 +89,12 @@ Avant une migration, vérifier une restauration isolée et les droits de la copi
 
 ## Artisan et tests
 
-`jdgenest artisan [--env-file FICHIER] [ARGUMENTS...]` exécute Artisan dans le service `site` actif, sous `www-data`. Le fichier explicite doit précéder les arguments Artisan. Le lanceur sélectionne les mêmes profils Compose et secrets que le service, vérifie l'empreinte de configuration du conteneur, puis utilise `site-start` pour contrôler les accès et charger les secrets déjà montés. Si la configuration sélectionnée diffère du conteneur actif, l'exécution est refusée : vérifier la cible avant de l'appliquer. Modifier `.env` ne modifie pas un conteneur existant.
+`task artisan -- [--env-file FICHIER] [ARGUMENTS...]` exécute Artisan dans le service `site` actif, sous `www-data`. Le fichier explicite doit précéder les arguments Artisan. Le lanceur sélectionne les mêmes profils Compose et secrets que le service, vérifie l'empreinte de configuration du conteneur, puis utilise `site-start` pour contrôler les accès et charger les secrets déjà montés. Si la configuration sélectionnée diffère du conteneur actif, l'exécution est refusée : vérifier la cible avant de l'appliquer. Modifier `.env` ne modifie pas un conteneur existant.
 
-Les arguments, les flux et le code de sortie sont transmis ; un terminal interactif est utilisé si l'entrée et la sortie sont des terminaux. Sous PowerShell Windows, les arguments sont transportés encodés puis transmis à PHP dans le conteneur ; cet encodage n'est pas un chiffrement. Ne pas placer de secret dans les arguments. Les limites de longueur du système et la disponibilité de `pcntl_exec` dans l'image PHP s'appliquent.
+Les arguments, les flux et le code de sortie sont transmis ; un terminal interactif est utilisé si l'entrée et la sortie sont des terminaux. Ne pas placer de secret dans les arguments. Les limites de longueur du système et la disponibilité de `pcntl_exec` dans l'image PHP s'appliquent.
 
 Le lanceur ne vide ni ne crée automatiquement les caches. En DEV, un cache de configuration peut masquer des changements du `.env` ou du code monté ; les vues compilées utilisent `bootstrap/cache/views`. En PROD, `config:cache` peut enregistrer des valeurs sensibles dans `bootstrap/cache/config.php`. Les caches de configuration, routes et vues de l'image sont perdus à la recréation du conteneur ; `cache:clear` peut aussi vider le cache partagé configuré, notamment Redis. Choisir chaque commande explicitement après vérification de la cible ; aucune migration n'est lancée automatiquement.
 
-Consulter `jdgenest artisan help NOM` et les sources dans `code/app/Console/Commands/` avant toute commande métier. Elles peuvent modifier des données ou contacter des services externes ; le planificateur est défini dans `code/app/Console/Kernel.php`.
+Consulter `task artisan -- help NOM` et les sources dans `code/app/Console/Commands/` avant toute commande métier. Elles peuvent modifier des données ou contacter des services externes ; le planificateur est défini dans `code/app/Console/Kernel.php`.
 
 Les tests synthétiques et leurs limites sont décrits dans [tests](testing.md). Les journaux peuvent contenir des informations privées ; ne pas les partager sans examen.

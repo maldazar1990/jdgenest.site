@@ -3,4 +3,5 @@ code/tests/ export-ignore
 code/phpunit.xml.dist export-ignore
 environnement/*.sh text eol=lf
 environnement/scripts/*.sh text eol=lf
+environnement/scripts/test/*.sh text eol=lf
 /*.sh text eol=lf

@@ -18,7 +18,7 @@ if [[ ${1:-} == --task ]]; then
 fi
 windows_dev=false
 if [[ ${1:-} == --windows-dev ]]; then windows_dev=true; shift; fi
-[[ $# -eq 1 && -f $1 ]] || { echo 'Usage : jdgenest permissions fix [--env-file FICHIER]' >&2; exit 64; }
+[[ $# -eq 1 && -f $1 ]] || { echo 'Usage : task permissions -- fix [--env-file FICHIER]' >&2; exit 64; }
 settings=$(cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")
 project_root=$root
 if command -v cygpath >/dev/null 2>&1; then

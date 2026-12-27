@@ -1,6 +1,6 @@
 # Secrets Docker
 
-Depuis la racine, utiliser `.\jdgenest.ps1 init` sous Windows ou `bash jdgenest.sh init` sous Linux. Git Bash est requis pour l'assistant Windows. `jdgenest init --help` affiche les options.
+Depuis la racine, utiliser `task init` et Git Bash sous Windows. `task init -- --help` affiche les options.
 
 ## Choisir le mode
 
@@ -25,4 +25,4 @@ Pour une migration ou une restauration, conserver la clé Laravel et les identif
 
 Ne jamais versionner ou afficher les secrets. Restreindre l'accès au `.env` en mode `env` et au dossier de secrets en mode `file`. Sauvegarder les secrets séparément des données. `init --check` ne prouve ni que les identifiants fonctionnent auprès des services ni que les données chiffrées sont déchiffrables.
 
-Les tests synthétiques sont `bash environnement/scripts/test-prepare-secrets.sh` et `bash environnement/scripts/test-init.sh`.
+Les tests synthétiques sont `bash environnement/scripts/test/test-prepare-secrets.sh` et `bash environnement/scripts/test/test-init.sh`.

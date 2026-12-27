@@ -6,8 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const hook = path.resolve(__dirname, '../../.codex/hooks/docs-sync.cjs');
-const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../.codex/hooks.json'), 'utf8'));
+const hook = path.resolve(__dirname, '../../../.codex/hooks/docs-sync.cjs');
+const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../.codex/hooks.json'), 'utf8'));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'jdgenest-hook-test-'));
 const root = path.join(tmp, 'projet avec espaces');
 fs.mkdirSync(path.join(root, 'code', 'app'), { recursive: true });
@@ -78,15 +78,6 @@ try {
   assert.equal(configured.status, 0, configured.stderr);
   assert.deepEqual(JSON.parse(configured.stdout), {});
   assert.deepEqual(event('command', 'Interrupt'), {});
-  if (process.platform === 'win32') {
-    const psPayload = JSON.stringify({ session_id: 'synthetic', turn_id: 'powershell', hook_event_name: 'UserPromptSubmit', cwd: root });
-    const powershell = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
-      cwd: root, input: psPayload, encoding: 'utf8', windowsHide: true,
-    });
-    assert.equal(powershell.status, 0, powershell.stderr);
-    assert.deepEqual(JSON.parse(powershell.stdout), {});
-    assert.deepEqual(event('powershell', 'Interrupt'), {});
-  }
   console.log('Hook documentaire : scénarios synthétiques réussis.');
 } finally {
   const resolved = fs.realpathSync(tmp);

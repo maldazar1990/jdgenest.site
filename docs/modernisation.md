@@ -21,13 +21,7 @@ Le verrou de référence du front est `pnpm-lock.yaml`. L’ancien `package-lock
 
 ## Test isolé Windows
 
-Depuis PowerShell dans le dossier `code/`, avec Git, PHP 8.6, Composer, Node et pnpm déjà disponibles, exécuter
-
-```powershell
-.\tests\isolated.ps1
-```
-
-Le script ajoute les chemins Windows à sa session, copie uniquement les sources nécessaires dans un nouveau dossier temporaire, installe les dépendances verrouillées, compile le client et le SSR et lance le test. Le dossier affiché reste disponible pour l’examen des artefacts. Le script ne remplace ni vendor, ni node_modules, ni les builds du dépôt. Le dossier de travail courant conserve donc ses anciennes dépendances locales.
+L'ancien script de test isolé Windows a été retiré ; consulter le [guide des tests](testing.md) pour les vérifications encore disponibles. La procédure de copie temporaire, d'installation des dépendances et de compilation n'a pas encore été portée en Bash.
 
 Le test `tests/smoke.php` exige un marqueur de copie isolée, refuse une configuration mise en cache ou des fichiers d’environnement, crée une clé éphémère, utilise SQLite en mémoire, un cache en mémoire et le transport mail array. Les fichiers de test sont générés localement. Aucun import, seeder historique, compte réel ou service de messagerie n’est nécessaire. Les tests HTTP passent par le noyau Laravel en mémoire. Le mode test Laravel n’exerce pas la protection CSRF comme un navigateur.
 

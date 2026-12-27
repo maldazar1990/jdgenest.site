@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Exercise release orchestration without a Docker socket, network or application data.
 set -euo pipefail
-source "$(dirname "$0")/release.sh"
+source "$(dirname "$0")/../release.sh"
 fixture=$(mktemp -d)
 trap 'rm -rf -- "$fixture"' EXIT
 root="$fixture/project"
 mkdir -p "$root/environnement/scripts" "$fixture/backups" "$fixture/git"
 settings="$root/server.defaults"
 touch "$settings" "$root/environnement/scripts/init.sh"
+run_init() { bash "$root/environnement/scripts/init.sh" "$1" "$settings"; }
 printf '%s\n' 'echo backup >> "$LOG"' 'exit "${BACKUP_STATUS:-0}"' > "$root/environnement/scripts/backup.sh"
 export LOG="$fixture/events"
 compose=(docker compose)

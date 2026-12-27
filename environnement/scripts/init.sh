@@ -48,7 +48,7 @@ case ${1:-} in
 
     --import-laravel)
         [[ $# == 2 && -f $2 ]] || {
-            echo 'Usage : jdgenest init --import-laravel FICHIER' >&2
+            echo 'Usage : task init -- --import-laravel FICHIER' >&2
             exit 64
         }
 
@@ -73,13 +73,13 @@ case ${1:-} in
         ;;
 
     -*)
-        echo 'Option inconnue. Voir jdgenest init --help.' >&2
+        echo 'Option inconnue. Voir task init -- --help.' >&2
         exit 64
         ;;
 esac
 
 if (( $# > 1 )) || [[ ${1:-} == -* ]]; then
-    echo 'Voir jdgenest init --help.' >&2
+    echo 'Voir task init -- --help.' >&2
     exit 64
 fi
 
@@ -136,7 +136,7 @@ else
 
     if [[ ! -f $settings ]]; then
         (( ! readonly_mode )) || {
-            echo 'Configuration absente. Lancer jdgenest init.' >&2
+            echo 'Configuration absente. Lancer task init.' >&2
             exit 1
         }
 
@@ -293,7 +293,7 @@ compose+=(
 # Résoudre la configuration sans afficher les valeurs sensibles.
 if ! resolved=$("${compose[@]}" config 2>/dev/null); then
     echo 'Configuration invalide. Vérifier SECRET_DIR, RELEASE et la syntaxe du fichier.' >&2
-    echo 'Voir jdgenest init --help.' >&2
+    echo 'Voir task init -- --help.' >&2
     exit 1
 fi
 

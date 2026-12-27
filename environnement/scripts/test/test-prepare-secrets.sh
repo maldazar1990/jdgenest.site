@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-helper="$(dirname "$0")/prepare-secrets.sh"
+helper="$(dirname "$0")/../prepare-secrets.sh"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 settings="$work/test.env"

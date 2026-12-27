@@ -17,7 +17,7 @@ settings="$root/.env"
 # Configuration explicite
 if [[ ${1:-} == --env-file ]]; then
     [[ $# -ge 2 ]] || {
-        echo 'Usage : jdgenest artisan --env-file FICHIER [arguments Artisan]' >&2
+        echo 'Usage : task artisan -- --env-file FICHIER [arguments Artisan]' >&2
         exit 64
     }
 

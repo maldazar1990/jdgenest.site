@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-script=$(cd -- "$(dirname -- "$0")" && pwd)/permissions-volume.sh
+script=$(cd -- "$(dirname -- "$0")/.." && pwd)/permissions-volume.sh
 image=${PERMISSIONS_TEST_IMAGE:-jdgenest-site:dev}
 if command -v cygpath >/dev/null 2>&1; then
     script=$(cygpath -w "$script")

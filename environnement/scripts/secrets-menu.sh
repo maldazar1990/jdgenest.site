@@ -14,7 +14,6 @@ inspect_secrets() {
     printf '\nProjet %s | %s | %s | Docker et Compose disponibles\nDossier : %s\n' "$project" "$profile" "$OSTYPE" "$secret_dir"
     for name in "${files[@]}"; do
         path="$secret_dir/$name"
-        if [[ $name == app_key.dpapi ]]; then path="$key_dir/$name"; fi
         if [[ ! -e $path && ! -L $path ]]; then
             missing+=("$name")
             printf '[--] %s absent\n' "$name"
@@ -95,7 +94,6 @@ run_init() {
                     2)
                         method=from-env
                         for name in "${missing[@]}"; do
-                            if [[ $name == app_key.dpapi ]]; then echo 'Clé DPAPI absente. Choisir 1, 3 ou 4.'; continue 2; fi
                             key="SECRET_$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')"
                             if grep -Eq "^$key=.+" "$settings" && ! grep -Fxq "$key=''" "$settings"; then
                                 echo "$key : à valider"
@@ -108,8 +106,8 @@ run_init() {
                         IFS= read -r -p 'Dossier source : ' source_dir || return 1
                         [[ -d $source_dir ]] || { echo 'Dossier source introuvable.'; continue; }
                         for name in "${missing[@]}"; do
-                            if [[ ! -s "$source_dir/${name%.dpapi}" ]]; then
-                                echo "Source absente ou vide : ${name%.dpapi}"; continue 2
+                            if [[ ! -s "$source_dir/$name" ]]; then
+                                echo "Source absente ou vide : $name"; continue 2
                             fi
                         done ;;
                     4) method=manual ;;
@@ -139,15 +137,8 @@ run_init() {
         fi
         imported=("${missing[@]}")
         batch=()
-        local separate_key=0
         for name in "${missing[@]}"; do
-            if [[ $name == app_key.dpapi && $method == from-env ]]; then
-                echo 'La clé DPAPI nécessite la génération, la saisie ou un fichier app_key.' >&2; return 1
-            elif [[ $name == app_key.dpapi && $key_dir != "$secret_dir" ]]; then
-                separate_key=1
-            else
-                batch+=("$name")
-            fi
+            batch+=("$name")
         done
         if (( windows )); then mkdir -p -- "$(dirname "$key_dir")"; fi
         if (( ${#batch[@]} )); then
@@ -156,9 +147,6 @@ run_init() {
                 return 1
             fi
         fi
-        if (( separate_key )); then
-            bash "$scripts/prepare-secrets.sh" "$settings" "$key_dir" --method "$method" "$source_dir" app_key.dpapi
-        fi
         inspect_secrets
         (( ! invalid && ! ${#missing[@]} )) || return 1
         if [[ $method == from-env && ( $mode == auto || $mode == secrets ) ]]; then
@@ -166,5 +154,5 @@ run_init() {
         fi
         break
     done
-    echo 'Fichiers vérifiés. Sauvegarder les secrets. Suite : jdgenest install, start, status ou doctor.'
+    echo 'Fichiers vérifiés. Sauvegarder les secrets. Suite : task install, task start, task status ou task doctor.'
 }

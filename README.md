@@ -12,14 +12,14 @@ L’application [Laravel 13](code) utilise Blade et Livewire 3. Nginx sert les f
 
 Go Task 3.55.0 fournit les commandes du projet : `task --list`. Voir [commandes](docs/commandes.md) pour les options et les limites actuelles, et [dépendances de l'hôte](install/README.md) pour les listes d'installation.
 
-Sur Windows, prévoir **Go Task**, **Git pour Windows avec Git Bash**, **PowerShell**, **Docker Desktop en mode conteneurs Linux** avec Compose, un éditeur et un navigateur. L’assistant utilise OpenSSL pour générer les secrets. Les images doivent être publiées sur GHCR pour la révision utilisée.
+Sur Windows, prévoir **Go Task**, **Git pour Windows avec Git Bash**, **Docker Desktop en mode conteneurs Linux** avec Compose, un éditeur et un navigateur. L’assistant utilise OpenSSL pour générer les secrets. Les images doivent être publiées sur GHCR pour la révision utilisée.
 
-Après avoir cloné le dépôt, ouvrir Git Bash ou PowerShell à la racine, là où se trouve `Taskfile.yml`. Git Bash préserve mieux les arguments complexes transmis à Task sous Windows.
+Après avoir cloné le dépôt, ouvrir Git Bash à la racine, là où se trouve `Taskfile.yml`.
 
 **1. Préparer la configuration et les secrets**
 
-```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```bash
+test -e .env || cp .env.example .env
 ```
 
 Le modèle utilise `SECRET_MODE=env` : renseigner les champs secrets requis dans le `.env` privé. Pour utiliser l'assistant de fichiers, choisir `SECRET_MODE=file`, renseigner `SECRET_DIR`, puis lancer `init --secrets`. Pour une reprise, conserver la clé Laravel et les mots de passe d'origine. Voir le [guide des secrets](docs/secrets.md).
@@ -38,7 +38,7 @@ Le domaine de session doit correspondre au site ouvert. Avec `null`, le navigate
 
 **3. Télécharger et démarrer**
 
-```powershell
+```bash
 task init -- --check
 task install
 ```
@@ -55,13 +55,13 @@ Modifier les sources dans [code/](code) et lancer les commandes depuis la racine
 |---|---|---|
 | Une route ou un contrôleur | [Routes](code/routes/web.php) et [contrôleurs](code/app/Http/Controllers) | Recharger la page |
 | Une vue ou un composant | [Blade](code/resources/views) et [Livewire](code/app/Http/Livewire) | Recharger la page |
-| Du JavaScript ou du Sass | [JS](code/resources/js) et [Sass](code/resources/sass) | Lancer `node start` pour Vite, ou utiliser les images publiées |
+| Du JavaScript ou du Sass | [JS](code/resources/js) et [Sass](code/resources/sass) | Lancer `task node -- start` pour Vite, ou utiliser les images publiées |
 | Une dépendance PHP | [Application](code) | Tester avec le volume Composer de développement, puis publier |
 | Une migration | [Migrations](code/database/migrations) | Publier l'image et vérifier le schéma séparément |
 
 Après publication de la révision de développement, actualiser les images :
 
-```powershell
+```bash
 task update
 ```
 
@@ -92,13 +92,13 @@ Utiliser `task ACTION` ; placer les options et arguments après `--`. Pour Artis
 
 | Action | Utilité |
 |---|---|
-| `init --secrets` | Ouvrir l’assistant des secrets |
-| `install` | Préparer les images et démarrer les services |
-| `start` / `stop` | Démarrer ou arrêter l’environnement |
-| `status` / `doctor` | Voir les services ou tester leurs connexions |
-| `permissions fix` | Proposer une correction limitée de volumes Docker identifiés |
-| `apply` | Appliquer les paramètres avec les images disponibles |
-| `update --check` | Comparer la branche avec sa branche distante sans déployer |
+| `task init -- --secrets` | Ouvrir l’assistant des secrets |
+| `task install` | Préparer les images et démarrer les services |
+| `task start` / `task stop` | Démarrer ou arrêter l’environnement |
+| `task status` / `task doctor` | Voir les services ou tester leurs connexions |
+| `task permissions -- fix` | Proposer une correction limitée de volumes Docker identifiés |
+| `task apply` | Appliquer les paramètres avec les images disponibles |
+| `task update -- --check` | Comparer la branche avec sa branche distante sans déployer |
 
 Les commandes de sauvegarde, de restauration, de permissions et d’Artisan utilisent `--env-file` pour sélectionner le serveur. Voir les [exemples par environnement](docs/commandes.md#choisir-le-lanceur). `permissions fix` ne couvre pas les montages hôte ni tous les fichiers : consulter ses [conditions et limites](docs/docker.md#utilisateurs-et-permissions).
 

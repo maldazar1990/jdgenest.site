@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const project = path.resolve(__dirname, '../..');
+const project = path.resolve(__dirname, '../../..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'jdg-compose-config-'));
 const fixture = path.join(temp, 'synthetic.env');
 const expected = { DB_CONNECTION: 'mysql', DB_HOST: 'db', DB_PORT: '3306', REDIS_HOST: 'redis', REDIS_PORT: '6379' };

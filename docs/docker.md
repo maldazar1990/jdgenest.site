@@ -4,7 +4,7 @@
 
 ## Paramètres et tâches de fond
 
-Le fichier `.env` racine et le modèle [.env.example](../.env.example) règlent le projet. PowerShell sans fichier explicite utilise le profil de développement Windows ; Bash utilise `.env` par défaut. Un fichier privé explicite peut cibler le serveur : `jdgenest status /chemin/site.defaults`. Ne pas afficher les valeurs sensibles.
+Le fichier `.env` racine et le modèle [.env.example](../.env.example) règlent le projet. Sous Windows, Task sans fichier explicite utilise le profil de développement local. Un fichier privé explicite peut cibler un autre projet : `task status -- /chemin/site.defaults`. Ne pas afficher les valeurs sensibles.
 
 `config` valide Compose, `init --check` vérifie les prérequis sans création de secrets, `status` affiche les services et `doctor` examine les services actifs. `install` prépare les images et démarre les services ; `start` utilise les images existantes ; `apply` applique la configuration et redémarre les tâches déjà actives. Aucune de ces commandes ne lance les migrations Laravel. Les arguments figurent dans [commandes](commandes.md).
 
@@ -20,9 +20,9 @@ En mode fichier, `init`, `install`, `start` et `apply` peuvent importer les cham
 
 Docker Desktop en mode Linux est requis :
 
-```powershell
-.\jdgenest.ps1 start
-.\jdgenest.ps1 status
+```bash
+task start
+task status
 ```
 
 Après modification du Dockerfile ou des fichiers intégrés aux images, attendre leur publication sur GitHub puis actualiser les images avec le lanceur. Les sources PHP et Blade montées en développement sont en lecture seule ; les assets publics proviennent des images publiées ou de Vite en mode interactif. Les outils Node et Composer utilisent des images publiées et des volumes de développement distincts. Conserver `code/public/images/.gitkeep` dans Git garantit la présence du point de montage des images ; les images elles-mêmes restent ignorées. Voir [développement](development.md).
@@ -44,8 +44,8 @@ PHP et les tâches Laravel utilisent `www-data` 33:33 dans l'image actuelle ; le
 Pour proposer une correction limitée aux répertoires connus des volumes nommés du site :
 
 ```bash
-jdgenest permissions fix
-jdgenest permissions fix --env-file /chemin/configuration
+task permissions -- fix
+task permissions -- fix --env-file /chemin/configuration
 ```
 
 Le conteneur `site` doit exister ; les utilisateurs de ces volumes doivent être arrêtés. La commande examine les **montages du conteneur existant**, qui peuvent différer du `.env` modifié depuis sa création. Elle vérifie les labels et le partage, affiche les changements et demande `OUI`. Elle refuse notamment les bind mounts, les volumes externes ou non attribuables au projet, les liens, les bits spéciaux et une correction qui produirait le mode 777. Elle change uniquement les répertoires listés, sans récursion, vers 33:33 avec les droits utilisateur requis ; la racine des images reçoit aussi `o+rx`. Les répertoires déjà conformes ne sont pas modifiés. Elle ne corrige ni les fichiers descendants, ni le code, ni MariaDB, ni les caches Node/Composer. Les volumes restaurés sous un autre projet peuvent être refusés. Git Bash est requis sous Windows ; la traduction des ACL Windows n'est pas garantie.
@@ -55,8 +55,8 @@ Les propriétaires existants ne sont jamais corrigés automatiquement au démarr
 ## Sauvegarde et retour arrière
 
 ```bash
-jdgenest backup --all /chemin/nouveau-dossier
-jdgenest restore --all /chemin/archive
+task backup -- --all /chemin/nouveau-dossier
+task restore -- --all /chemin/archive
 ```
 
 Les deux commandes acceptent `--db`, `--files` ou `--all`, et `--env-file FICHIER` avant ces options. La sauvegarde exige MariaDB et le site actifs ; elle archive successivement base et fichiers. Prévoir une fenêtre sans écriture pour leur cohérence et conserver séparément la clé Laravel. Les archives sont privées ; SHA-256 détecte une corruption mais ne prouve pas leur authenticité.

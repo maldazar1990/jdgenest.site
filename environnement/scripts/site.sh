@@ -7,12 +7,19 @@ profile_settings=
 if [[ ${1:-} == --windows-dev ]]; then
     task_windows=1
     shift
-    [[ ${1:-} == node || ${1:-} == composer ]] || { echo 'Seuls les outils DEV sont disponibles par ce chemin Windows.' >&2; exit 64; }
-    if [[ $# -le 2 && -z ${JDGENEST_ENV_FILE:-} ]]; then windows_dev=1; fi
+    case ${1:-} in
+        node|composer) if [[ $# -le 2 && -z ${JDGENEST_ENV_FILE:-} ]]; then windows_dev=1; fi ;;
+        doctor|install|start|apply|restart|worker|scheduler) if [[ $# -eq 1 && -z ${JDGENEST_ENV_FILE:-} ]]; then windows_dev=1; fi ;;
+        update|rollback) if [[ -z ${JDGENEST_ENV_FILE:-} && ( $# -eq 1 || ( $# -eq 2 && ${2:-} == --* ) ) ]]; then windows_dev=1; fi ;;
+        *) echo 'Action indisponible par ce chemin Windows.' >&2; exit 64 ;;
+    esac
 fi
 # Conserver l'initialisation initiale si aucun fichier n'a été sélectionné.
 if [[ ${1:-} == install && $# -eq 1 && -z ${JDGENEST_ENV_FILE:-} && ! -f "$root/.env" ]]; then
-    bash "$root/environnement/scripts/init.sh" --non-interactive
+    if [[ $task_windows == 1 ]]; then
+        [[ -z ${DOCKER_HOST:-} && $(docker context show) == desktop-linux ]] || { echo 'Docker Desktop local requis.' >&2; exit 1; }
+        bash "$root/environnement/scripts/init.sh" --windows --non-interactive
+    else bash "$root/environnement/scripts/init.sh" --non-interactive; fi
 fi
 # Le fichier explicite reste prioritaire sur le défaut de session.
 if [[ -n ${JDGENEST_ENV_FILE:-} ]]; then
@@ -32,7 +39,7 @@ if [[ ${1:-} == help || ${1:-} == --help || ${1:-} == -h ]]; then
 fi
 # Accepter les commandes imbriquées et leurs alias plats.
 if [[ ${1:-} == node || ${1:-} == composer ]]; then
-    if (( $# < 2 || $# > 3 )); then echo 'Usage : jdgenest node|composer ACTION [CONFIG]' >&2; exit 64; fi
+    if (( $# < 2 || $# > 3 )); then echo 'Usage : task node|composer -- ACTION [CONFIG]' >&2; exit 64; fi
     tool=$1
     sub=$2
     shift 2
@@ -55,13 +62,9 @@ if [[ ${1:-} == update || ${1:-} == rollback ]]; then
 fi
 if [[ $# -eq 1 ]]; then set -- "$1" "$root/.env"; fi
 if [[ $# -ne 2 ]]; then echo 'Usage : jdgenest ACTION' >&2; exit 64; fi
-if [[ -f "$1" ]]; then
-    settings_arg="$1"
-    action="$2"
-else
-    action="$1"
-    settings_arg="$2"
-fi
+if [[ $task_windows == 1 ]]; then set -- "$1" "${2//\\//}"; fi
+action=$1
+settings_arg=$2
 if [[ ! -f "$settings_arg" ]]; then
     if [[ $task_windows == 1 && $windows_dev == 1 && $settings_arg == "$root/.env" ]]; then
         settings="$root/.env"
@@ -104,13 +107,13 @@ if [[ $task_windows == 1 && $windows_dev == 1 ]]; then
 fi
 case "$action" in
     doctor|apply|install|start|restart|rollback|worker|scheduler|node-start|node-restart|node-debug|node-rebuild)
-        source "$root/environnement/scripts/data-mount.sh"
+        source "$root/environnement/scripts/storage-common.sh"
         if [[ $task_windows == 1 ]]; then check_windows_data_mount "${profile_settings:-$settings}"; else check_data_mount "$settings"; fi
         ;;
     update)
         if [[ $option != --check ]]; then
-            source "$root/environnement/scripts/data-mount.sh"
-            check_data_mount "$settings"
+            source "$root/environnement/scripts/storage-common.sh"
+            if [[ $task_windows == 1 ]]; then check_windows_data_mount "${profile_settings:-$settings}"; else check_data_mount "$settings"; fi
         fi
         ;;
 esac
@@ -119,6 +122,15 @@ permission_preflight() {
     # Runs with the service's user and mounts, without touching existing files.
     "${compose[@]}" run --rm -T --no-deps --pull never --entrypoint sh site /usr/local/bin/check-site-permissions
     "${compose[@]}" run --rm -T --no-deps --pull never --entrypoint sh web /docker-entrypoint.d/40-check-permissions.sh
+}
+
+run_init() {
+    local init_mode=$1
+    if [[ $task_windows == 1 && $windows_dev == 1 ]]; then
+        bash "$root/environnement/scripts/init.sh" --windows "$init_mode"
+    else
+        bash "$root/environnement/scripts/init.sh" "$init_mode" "$settings"
+    fi
 }
 
 ensure_windows_dev_tool() (
@@ -192,11 +204,8 @@ if [[ $task_windows == 1 && $windows_dev == 1 ]]; then
 fi
 
 case "$action" in
-    config)
-        "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
-        ;;
     doctor)
-        bash "$root/environnement/scripts/init.sh" --check-only "$settings"
+        run_init --check-only
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
         "${compose[@]}" ps
         "${compose[@]}" exec -T site sh /usr/local/bin/site-start php /srv/site/health.php
@@ -205,7 +214,7 @@ case "$action" in
         echo 'Laravel, PHP-FPM, MariaDB, Redis et Nginx répondent.' 
         ;;
     apply)
-        bash "$root/environnement/scripts/init.sh" --non-interactive "$settings"
+        run_init --non-interactive
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
         permission_preflight
         running="$("${compose[@]}" "${async[@]}" --profile worker --profile scheduler ps --status running --services)"
@@ -216,12 +225,8 @@ case "$action" in
             fi
         done
         ;;
-    build)
-        echo 'La compilation locale est désactivée ; publier les images sur GitHub.' >&2
-        exit 64
-        ;;
     install)
-        bash "$root/environnement/scripts/init.sh" --non-interactive "$settings"
+        run_init --non-interactive
         "${compose[@]}" "${async[@]}" --profile worker --profile scheduler config --quiet
         source "$root/environnement/scripts/release.sh"
         release_main
@@ -231,7 +236,7 @@ case "$action" in
         printf '%s\n' 'Installation des services terminée.' 'Aucune migration de base de données n’a été exécutée.'
         ;;
     start)
-        bash "$root/environnement/scripts/init.sh" --non-interactive "$settings"
+        run_init --non-interactive
         permission_preflight
         "${compose[@]}" up -d --wait --no-build --pull never "${site_services[@]}"
         ;;
@@ -240,31 +245,15 @@ case "$action" in
         source "$root/environnement/scripts/release.sh"
         release_main
         ;;
-    stop)
-        "${compose[@]}" "${async[@]}" --profile worker --profile scheduler stop
-        ;;
     restart)
+        check_dev_vendor
         "${compose[@]}" restart "${site_services[@]}"
         ;;
-    status)
-        "${compose[@]}" "${async[@]}" --profile worker --profile scheduler ps
-        ;;
-    logs)
-        "${compose[@]}" "${async[@]}" --profile worker --profile scheduler logs --tail=100
-        ;;
-    worker)
+    worker|scheduler)
         check_dev_vendor
-        "${compose[@]}" "${async[@]}" --profile worker up -d --no-build --pull never worker
-        ;;
-    scheduler)
-        check_dev_vendor
-        "${compose[@]}" "${async[@]}" --profile scheduler up -d --no-build --pull never scheduler
-        ;;
-    stop-worker)
-        "${compose[@]}" "${async[@]}" --profile worker stop worker
-        ;;
-    stop-scheduler)
-        "${compose[@]}" "${async[@]}" --profile scheduler stop scheduler
+        if [[ $task_windows == 1 && $windows_dev == 1 ]]; then
+            "${compose[@]}" "${async[@]}" --profile "$action" up -d --no-build --pull never --no-deps "$action"
+        else "${compose[@]}" "${async[@]}" --profile "$action" up -d --no-build --pull never "$action"; fi
         ;;
     node-start)
         if [[ $task_windows == 1 ]]; then "${compose[@]}" --profile tools up -d --wait --no-build --pull never node
