@@ -174,10 +174,12 @@ try {
             $reference = "${registry}-${service}:dev-$revision"
             docker pull --platform "linux/$arch" $reference | Out-Host
             if ($LASTEXITCODE) { throw "Image publiée indisponible : $service ; vérifier le workflow GitHub." }
-            $actual = docker image inspect --format '{{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}}' $reference
-            if ($LASTEXITCODE -or $actual -ne "linux/$arch $revision") { throw "Plateforme ou révision invalide : $service" }
-            $pair[$service] = docker image inspect --format '{{.Id}}' $reference
-            if ($LASTEXITCODE -or $pair[$service] -notmatch '^sha256:[0-9a-f]{64}$') { throw "Image invalide : $service" }
+            $inspection = docker image inspect $reference
+            if ($LASTEXITCODE) { throw "Inspection de l'image impossible : $service" }
+            $image = @($inspection | ConvertFrom-Json)[0]
+            if ($image.Os -ne 'linux' -or $image.Architecture -ne $arch -or $image.Config.Labels.'org.opencontainers.image.revision' -ne $revision) { throw "Plateforme ou révision invalide : $service" }
+            $pair[$service] = $image.Id
+            if ($pair[$service] -notmatch '^sha256:[0-9a-f]{64}$') { throw "Image invalide : $service" }
         }
         return $pair
     }

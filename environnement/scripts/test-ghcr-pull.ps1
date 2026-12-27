@@ -30,12 +30,9 @@ function docker {
         return
     }
     if ($joined -like 'image inspect *') {
-        if ($joined -like '*Architecture*') {
-            $arch = if ($script:architecture -eq 'aarch64') { 'arm64' } else { 'amd64' }
-            if ($script:invalidWeb -and $joined -like '*-web:*') { return "linux/$arch $('b' * 40)" }
-            return "linux/$arch $revision"
-        }
-        return "sha256:$('c' * 64)"
+        $arch = if ($script:architecture -eq 'aarch64') { 'arm64' } else { 'amd64' }
+        $imageRevision = if ($script:invalidWeb -and $joined -like '*-web:*') { 'b' * 40 } else { $revision }
+        return ConvertTo-Json -Depth 5 @(@{ Os = 'linux'; Architecture = $arch; Id = "sha256:$('c' * 64)"; Config = @{ Labels = @{ 'org.opencontainers.image.revision' = $imageRevision } } })
     }
     throw 'Appel Docker inattendu.'
 }
