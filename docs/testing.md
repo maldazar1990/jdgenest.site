@@ -19,6 +19,13 @@ docker run --rm --network none --entrypoint php --mount "type=bind,source=$testF
 ```
 
 Les deux montages sont en lecture seule ; le conteneur est isolé du réseau et des volumes du site. SQLite ne valide pas tous les comportements MariaDB.
+Ajouter `-e SMOKE_FIREWALL=1` à `docker run` pour exécuter aussi le test avec
+le pare-feu IP activé. Les requêtes utilisent l'adresse locale autorisée ; ce
+contrôle ne reproduit ni les adresses clientes réelles ni Cloudflare. Le
+workflow d'images exécute les deux modes sur chaque architecture.
+`code/tests/http-entrypoint.php` démarre aussi un serveur HTTP isolé et vérifie
+une réponse 404 via `public/index.php` ; il détecte les erreurs fatales du point
+d'entrée qui échappent aux tests appelant directement le noyau Laravel.
 
 `environnement/scripts/check.php` vérifie MariaDB et une clé Redis éphémère dans le projet synthétique décrit par le guide. `code/tests/async.php` cible explicitement un projet Docker synthétique et teste la file et les échecs. Ne jamais l'exécuter contre le projet de développement contenant des données importées.
 

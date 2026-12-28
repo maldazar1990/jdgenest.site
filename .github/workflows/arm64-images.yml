@@ -77,7 +77,16 @@ jobs:
         run: |
           set -euo pipefail
           smoke="$GITHUB_WORKSPACE/code/tests/smoke.php"
+          http_test="$GITHUB_WORKSPACE/code/tests/http-entrypoint.php"
           docker run --rm --pull never --network none --entrypoint php \
+            --mount "type=bind,source=$http_test,target=/srv/site/tests/http-entrypoint.php,readonly" \
+            --mount "type=bind,source=$http_test,target=/srv/site/.isolated-test,readonly" \
+            "$SITE_IMAGE" tests/http-entrypoint.php
+          docker run --rm --pull never --network none --entrypoint php \
+            --mount "type=bind,source=$smoke,target=/srv/site/tests/smoke.php,readonly" \
+            --mount "type=bind,source=$smoke,target=/srv/site/.isolated-test,readonly" \
+            "$SITE_IMAGE" tests/smoke.php
+          docker run --rm --pull never --network none -e SMOKE_FIREWALL=1 --entrypoint php \
             --mount "type=bind,source=$smoke,target=/srv/site/tests/smoke.php,readonly" \
             --mount "type=bind,source=$smoke,target=/srv/site/.isolated-test,readonly" \
             "$SITE_IMAGE" tests/smoke.php

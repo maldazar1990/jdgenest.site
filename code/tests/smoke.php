@@ -19,7 +19,7 @@ foreach ([
     'APP_URL'=>'http://localhost', 'DB_CONNECTION'=>'sqlite', 'DB_DATABASE'=>':memory:',
     'DATABASE_URL'=>'', 'DB_URL'=>'', 'CACHE_DRIVER'=>'array', 'CACHE_STORE'=>'array',
     'MAIL_MAILER'=>'array', 'SESSION_DRIVER'=>'array', 'QUEUE_CONNECTION'=>'sync',
-    'FILESYSTEM_DRIVER'=>'local', 'FILESYSTEM_DISK'=>'local', 'FIREWALL_ENABLED'=>'false',
+    'FILESYSTEM_DRIVER'=>'local', 'FILESYSTEM_DISK'=>'local', 'FIREWALL_ENABLED'=>getenv('SMOKE_FIREWALL') === '1' ? 'true' : 'false',
 ] as $key => $value) {
     $_ENV[$key] = $_SERVER[$key] = $value;
     putenv("$key=$value");
@@ -37,6 +37,9 @@ function checkResult(bool $ok, string $name): void {
     echo "OK $name\n";
 }
 checkResult(config('database.default') === 'sqlite' && config('database.connections.sqlite.database') === ':memory:' && !config('database.connections.sqlite.url'), 'SQLite en mémoire');
+if (getenv('SMOKE_FIREWALL') === '1') {
+    checkResult(config('firewall.middleware.ip.enabled') === true, 'pare-feu IP activé');
+}
 checkResult(Artisan::call('migrate', ['--force'=>true]) === 0, 'migrations');
 checkResult(HelperGeneral::plainText('<p>Été &amp; hiver</p><script>x</script><div>Test</div>') === 'Été & hiver Test', 'extraits');
 $emptyHome = app(Illuminate\Contracts\Http\Kernel::class)->handle(Illuminate\Http\Request::create('/'));
