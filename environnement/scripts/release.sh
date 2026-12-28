@@ -185,7 +185,8 @@ clean_production_checkout() {
     sparse_file=$(git rev-parse --git-path info/sparse-checkout) || return 1
     current=$(git config --bool --get core.sparseCheckout || :)
     if [[ $current == true ]]; then
-        [[ -f $sparse_file ]] && cmp -s "$sparse_file" <(production_checkout_patterns) || {
+        [[ -f $sparse_file ]] && { cmp -s "$sparse_file" <(production_checkout_patterns) ||
+            cmp -s "$sparse_file" <(production_checkout_patterns legacy); } || {
             echo 'Checkout partiel personnalisé conservé ; nettoyage ignoré.' >&2
             return 1
         }
@@ -198,6 +199,12 @@ production_checkout_patterns() {
         '!/AGENTS.md' '!/README.md' '!/code/.agents/' '!/code/.codex/' \
         '!/code/.vscode/' '!/code/AGENTS.md' '!/code/README.md' \
         '!/code/resources/js/' '!/code/resources/sass/'
+    if [[ ${1:-} != legacy ]]; then
+        printf '%s\n' '!/wiki-brouillon/' '!/.github/' '!/.env.example' '!/LIRE-MOI.txt' \
+            '!/environnement/README.md' '!/code/tests/' '!/code/boost.json' \
+            '!/code/package.json' '!/code/package-lock.json' '!/code/pnpm-lock.yaml' \
+            '!/code/pnpm-workspace.yaml' '!/code/vite.config.js'
+    fi
 }
 
 release_main() {
