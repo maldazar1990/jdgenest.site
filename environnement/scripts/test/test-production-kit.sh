@@ -36,7 +36,9 @@ if bash "$builder" "$work/kit" "$revision" "$digest" "$digest" > /dev/null 2>&1 
 fi
 if [[ -n ${TASK:-} ]] || command -v task > /dev/null 2>&1; then
     task_binary=${TASK:-task}
-    (cd "$work/kit" && "$task_binary" --list) > "$work/tasks"
+    # Task forces ANSI colors in CI even when stdout is redirected. Exercise
+    # that environment explicitly while requesting parseable plain text.
+    (cd "$work/kit" && CI=true GITHUB_ACTIONS=true "$task_binary" --color=false --list) > "$work/tasks"
     for name in init install config start stop restart status logs doctor update rollback artisan backup restore permissions worker scheduler stop-worker stop-scheduler apply; do
         grep -Eq "[* ]$name:" "$work/tasks" || { echo "Tâche absente : $name" >&2; exit 1; }
     done
