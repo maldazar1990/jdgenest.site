@@ -179,6 +179,27 @@ sync_revision() {
     revision=$upstream
 }
 
+# Retire uniquement les fichiers suivis ciblés ; ne jamais utiliser git clean.
+clean_production_checkout() {
+    local sparse_file current
+    sparse_file=$(git rev-parse --git-path info/sparse-checkout) || return 1
+    current=$(git config --bool --get core.sparseCheckout || :)
+    if [[ $current == true ]]; then
+        [[ -f $sparse_file ]] && cmp -s "$sparse_file" <(production_checkout_patterns) || {
+            echo 'Checkout partiel personnalisé conservé ; nettoyage ignoré.' >&2
+            return 1
+        }
+    fi
+    production_checkout_patterns | git sparse-checkout set --no-cone --stdin
+}
+
+production_checkout_patterns() {
+    printf '%s\n' '/*' '!/.agents/' '!/.codex/' '!/.vscode/' '!/docs/' \
+        '!/AGENTS.md' '!/README.md' '!/code/.agents/' '!/code/.codex/' \
+        '!/code/.vscode/' '!/code/AGENTS.md' '!/code/README.md' \
+        '!/code/resources/js/' '!/code/resources/sass/'
+}
+
 release_main() {
     umask 077
     local gitdir state current_site current_web next_site next_web id current_migrations next_migrations
@@ -279,6 +300,9 @@ release_main() {
         fi
         if [[ $action == update && ( $environment == local || $environment == dev || $environment == development ) ]]; then tag_dev_tools; fi
         if [[ $action == update && $kit_mode == 0 ]]; then git merge --ff-only "$revision"; fi
+        if [[ $action == update && $kit_mode == 0 && $environment == production ]]; then
+            clean_production_checkout || echo 'Nettoyage du checkout incomplet ; vérifier le dépôt.' >&2
+        fi
         echo 'Ces images sont déjà actives.'; return
     fi
     if [[ -n $backups ]]; then
@@ -306,5 +330,8 @@ release_main() {
         mv -- "$work/migrations" "$state.migrations"
     fi
     if [[ $action == update && ( $environment == local || $environment == dev || $environment == development ) ]]; then tag_dev_tools; fi
+    if [[ $action == update && $kit_mode == 0 && $environment == production ]]; then
+        clean_production_checkout || echo 'Nettoyage du checkout incomplet ; vérifier le dépôt.' >&2
+    fi
     echo 'Images activées et contrôles réussis. Aucune migration exécutée.'
 }

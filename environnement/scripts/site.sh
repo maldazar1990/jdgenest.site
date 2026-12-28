@@ -9,7 +9,7 @@ if [[ ${1:-} == --windows-dev ]]; then
     shift
     case ${1:-} in
         node|composer) if [[ $# -le 2 && -z ${JDGENEST_ENV_FILE:-} ]]; then windows_dev=1; fi ;;
-        doctor|install|start|apply|restart|worker|scheduler) if [[ $# -eq 1 && -z ${JDGENEST_ENV_FILE:-} ]]; then windows_dev=1; fi ;;
+        doctor|install|start|apply|restart|worker|scheduler|clean) if [[ $# -eq 1 && -z ${JDGENEST_ENV_FILE:-} ]]; then windows_dev=1; fi ;;
         update|rollback) if [[ -z ${JDGENEST_ENV_FILE:-} && ( $# -eq 1 || ( $# -eq 2 && ${2:-} == --* ) ) ]]; then windows_dev=1; fi ;;
         *) echo 'Action indisponible par ce chemin Windows.' >&2; exit 64 ;;
     esac
@@ -78,6 +78,20 @@ fi
 cd "$root"
 source "$root/environnement/scripts/compose-context.sh"
 load_compose_profile
+if [[ $action == clean ]]; then
+    [[ $mode == prod ]] || { echo 'Nettoyage réservé au profil de production.' >&2; exit 64; }
+    [[ ! -e $root/release.manifest && ! -L $root/release.manifest ]] || { echo 'Nettoyage indisponible dans un kit de production.' >&2; exit 64; }
+    [[ $(git rev-parse --is-inside-work-tree) == true && -z $(git rev-parse --show-cdup) ]] || { echo 'Racine Git inattendue.' >&2; exit 1; }
+    gitdir=$(git rev-parse --absolute-git-dir)
+    work="$gitdir/jdgenest-release.lockdir"
+    mkdir -- "$work" || { echo 'Opération en cours ou verrou résiduel.' >&2; exit 1; }
+    trap 'rmdir -- "$work"' EXIT
+    git diff --quiet && git diff --cached --quiet || { echo 'Modifications suivies détectées ; nettoyage annulé.' >&2; exit 1; }
+    source "$root/environnement/scripts/release.sh"
+    clean_production_checkout || { echo 'Nettoyage du checkout incomplet.' >&2; exit 1; }
+    echo 'Nettoyage du checkout terminé.'
+    exit 0
+fi
 if [[ $action == help ]]; then
     cat "$root/environnement/docs/aide.txt"
     if [[ $mode == dev ]]; then

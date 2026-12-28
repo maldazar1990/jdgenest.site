@@ -73,6 +73,9 @@ tasks:
   update:
     desc: Vérifier ou appliquer une mise à jour
     cmds: [{task: _service, vars: {ACTION: update}}]
+  clean:
+    desc: Nettoyer les fichiers de développement suivis du checkout de production
+    cmds: [{task: _service, vars: {ACTION: clean}}]
   rollback:
     desc: Réactiver une paire d'images précédente compatible
     cmds: [{task: _service, vars: {ACTION: rollback}}]
@@ -135,6 +138,7 @@ tasks:
       - task: _test-artisan
       - task: _test-windows-service
       - task: _test-release
+      - task: _test-production-checkout
   _test-task:
     internal: true
     cmds:
@@ -160,4 +164,11 @@ tasks:
       - cmd: '{{.JDGENEST_BASH | default (joinPath (.ProgramFiles | default (.PROGRAMFILES | default "")) "Git" "bin" "bash.exe") | toSlash | shellQuote}} ./environnement/scripts/test/test-release.sh'
         platforms: [windows]
       - cmd: 'bash ./environnement/scripts/test/test-release.sh'
+        platforms: [linux, darwin]
+  _test-production-checkout:
+    internal: true
+    cmds:
+      - cmd: '{{.JDGENEST_BASH | default (joinPath (.ProgramFiles | default (.PROGRAMFILES | default "")) "Git" "bin" "bash.exe") | toSlash | shellQuote}} ./environnement/scripts/test/test-production-checkout.sh'
+        platforms: [windows]
+      - cmd: 'bash ./environnement/scripts/test/test-production-checkout.sh'
         platforms: [linux, darwin]

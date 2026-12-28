@@ -30,7 +30,8 @@ git() {
     echo "git $*" >> "$LOG"
     case $1 in
         rev-parse) if [[ $2 == --absolute-git-dir ]]; then echo "$fixture/git"; else echo "$sha"; fi ;;
-        symbolic-ref|fetch|status|merge-base|merge|diff) ;;
+        symbolic-ref|fetch|status|merge-base|merge|diff|sparse-checkout) ;;
+        config) return 1 ;;
         *) return 99 ;;
     esac
 }

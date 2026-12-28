@@ -75,6 +75,10 @@ task restore -- --env-file /etc/jdgenest/site.defaults --all /chemin/archive
 
 `update --check` contacte le dépôt distant et compare les révisions sans déployer. `update` exige une branche suivie, propre et compatible avec une avance rapide et télécharge les images publiées. Les options de compilation locale ne sont plus disponibles. `rollback --confirm-compatible` réactive les images précédentes sans restaurer les données : vérifier d'abord leur compatibilité avec la base. Voir [déploiement](deployment.md#mise-à-jour-des-images).
 
+Après une mise à jour Git réussie en production, un checkout partiel retire les fichiers suivis de développement ciblés (`.agents`, `.codex`, `.vscode`, documentation racine et sources JS/Sass dans `code`). Les fichiers locaux non suivis sont conservés. Une configuration de checkout partiel différente est respectée et le nettoyage est ignoré avec un avertissement. `update --check`, le développement et le kit autonome ne modifient pas ce réglage. Pour retrouver tous les fichiers suivis, utiliser `git sparse-checkout disable` depuis le dépôt concerné ; une prochaine mise à jour de production réactivera le nettoyage.
+
+Pour effectuer ce nettoyage sans mise à jour ni Docker : `task clean -- /chemin/vers/site.defaults` (ou `task clean` avec la configuration par défaut). Le profil doit être en production et les fichiers suivis doivent être propres. Les fichiers non suivis restent en place ; la commande refuse un kit autonome et un checkout partiel personnalisé.
+
 ## Emplacement des données du site
 
 Les volumes nommés Docker restent utilisés par défaut. Les paires `DATABASE_MOUNT_TYPE` / `DATABASE_MOUNT_SOURCE`, `STORAGE_MOUNT_TYPE` / `STORAGE_MOUNT_SOURCE` et `IMAGES_MOUNT_TYPE` / `IMAGES_MOUNT_SOURCE` sélectionnent facultativement des répertoires hôte existants avec le type `bind`. Changer la configuration ne copie aucune donnée.
