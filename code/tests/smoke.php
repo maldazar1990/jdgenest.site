@@ -39,9 +39,14 @@ function checkResult(bool $ok, string $name): void {
 checkResult(config('database.default') === 'sqlite' && config('database.connections.sqlite.database') === ':memory:' && !config('database.connections.sqlite.url'), 'SQLite en mémoire');
 checkResult(Artisan::call('migrate', ['--force'=>true]) === 0, 'migrations');
 checkResult(HelperGeneral::plainText('<p>Été &amp; hiver</p><script>x</script><div>Test</div>') === 'Été & hiver Test', 'extraits');
+$emptyHome = app(Illuminate\Contracts\Http\Kernel::class)->handle(Illuminate\Http\Request::create('/'));
+checkResult($emptyHome->isOk(), 'accueil avec base initiale vide');
+Illuminate\Support\Facades\Cache::forget('userInfo');
 $user = Users::forceCreate(['name'=>'Test', 'email'=>'test@example.invalid', 'password'=>bcrypt(bin2hex(random_bytes(12)))]);
 $user->addRole('admin');
 $kernel = app(Illuminate\Contracts\Http\Kernel::class);
+$sitemap = $kernel->handle(Illuminate\Http\Request::create('/sitemap.xml'));
+checkResult($sitemap->isOk() && str_contains($sitemap->getContent(), '<urlset') && str_contains($sitemap->headers->get('Content-Type'), 'application/xml'), 'sitemap XML sans écriture dans les sources');
 $guest = $kernel->handle(Illuminate\Http\Request::create('/admin/tags/create'));
 checkResult($guest->isRedirect(route('admin_login')), 'redirection visiteur');
 $hostileArticle = '</script><script>alert(`unsafe`)</script>';

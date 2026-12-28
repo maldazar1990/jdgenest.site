@@ -3,7 +3,6 @@
 use App\Http\Controllers\TwoFactorAuthController;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 use Laravel\Fortify\Http\Controllers\RegisteredUserController;
@@ -57,10 +56,7 @@ Route::get("sitemap.xml" , function () {
         ->setLastModificationDate(Carbon::today())
         ->setChangeFrequency(Url::CHANGE_FREQUENCY_NEVER)
     );
-    if ( File::exists(resource_path('sitemap.xml')) )
-        File::delete(resource_path('sitemap.xml'));
-    $SitemapGenerator->writeToFile(resource_path('sitemap.xml'));
-    return response(file_get_contents(resource_path('sitemap.xml')), 200, [
+    return response($SitemapGenerator->render(), 200, [
         'Content-Type' => 'application/xml'
     ]);
 });

@@ -128,6 +128,9 @@ run_init() {
     local init_mode=$1
     if [[ $task_windows == 1 && $windows_dev == 1 ]]; then
         bash "$root/environnement/scripts/init.sh" --windows "$init_mode"
+    elif [[ $task_windows == 1 ]]; then
+        # init.sh invokes Docker with POSIX paths and needs Git Bash conversion.
+        env -u MSYS_NO_PATHCONV bash "$root/environnement/scripts/init.sh" "$init_mode" "$settings"
     else
         bash "$root/environnement/scripts/init.sh" "$init_mode" "$settings"
     fi

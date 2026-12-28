@@ -21,6 +21,7 @@ environnement/**
 !code/lang/**/*.php
 !code/lang/*.json
 !code/resources/**/*.php
+!code/resources/lang/**/*.json
 !code/resources/**/*.js
 !code/resources/**/*.css
 !code/resources/**/*.scss

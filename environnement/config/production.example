@@ -2,6 +2,9 @@ SECRET_MODE=file
 STACK_NAME=jdgenest-production
 RELEASE=replace-with-reviewed-tag
 SITE_ENV=production
+# Kit autonome : choisir le nom Compose existant et un répertoire privé hors kit.
+# COMPOSE_PROJECT_NAME=jdgenest-production
+# JDGENEST_STATE_DIR=/var/lib/jdgenest
 # Préparer ce répertoire privé hors dépôt avant update ou rollback.
 JDGENEST_BACKUP_DIR=/var/backups/jdgenest
 # Pour un disque de sauvegarde Linux dédié, renseigner les deux valeurs.

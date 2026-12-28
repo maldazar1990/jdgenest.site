@@ -41,7 +41,7 @@ class PageController extends Controller
         }
 
         $this->userInfo =Cache::rememberForever('userInfo',function(){
-            return Users::find(1) ?? new Users();
+            return Users::find(1) ?? new Users(['name' => null]);
         });
   
         setlocale(LC_TIME,'fr_FR');

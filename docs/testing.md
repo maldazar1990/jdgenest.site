@@ -5,6 +5,12 @@ Exécuter `task test` depuis Git Bash sous Windows ou Bash sous Linux et macOS. 
 `task test` vérifie la transmission des arguments, Artisan, la publication simulée et, sous Windows, les actions de services, le refus d'un contexte distant pour le profil local et d'un montage non conforme.
 Le workflow de sécurité exécute également ces tests sur les runners Windows et Linux AMD64 ; une exécution locale ne démontre pas que le workflow distant a réussi.
 
+`bash environnement/scripts/test/test-production-kit.sh` assemble un kit
+synthétique, vérifie son manifeste, ses fichiers et ses commandes Task. Le test
+`test-release.sh` simule Docker pour les mises à jour, les échecs, le retour
+arrière et la détection d'une modification des migrations. Ces contrôles ne
+remplacent pas un essai Docker isolé ni une vérification de l'archive publiée.
+
 `code/tests/smoke.php` refuse les fichiers d'environnement et le cache de configuration, exige un marqueur et utilise SQLite en mémoire. Depuis Bash, avec une image `jdgenest-site:dev` construite pour la révision à tester :
 
 ```bash

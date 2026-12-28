@@ -90,6 +90,7 @@ RUN --mount=type=cache,id=jdgenest-composer-${TARGETARCH}-${TARGETVARIANT},targe
     COMPOSER_CACHE_DIR=/tmp/composer-cache composer install \
         $flags \
         --no-interaction \
+        --no-progress \
         --no-plugins \
         --no-scripts \
         --no-autoloader \
@@ -131,7 +132,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=extensions /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
 COPY --from=extensions /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
 
-COPY --from=deps /srv/site .
+# Keep the runtime allowlist explicit: frontend sources and build manifests
+# stay in the build stage, while Laravel's runtime assets remain available.
+COPY --from=deps /srv/site/artisan /srv/site/composer.json /srv/site/composer.lock ./
+COPY --from=deps /srv/site/app ./app
+COPY --from=deps /srv/site/bootstrap ./bootstrap
+COPY --from=deps /srv/site/config ./config
+COPY --from=deps /srv/site/database/migrations ./database/migrations
+COPY --from=deps /srv/site/lang ./lang
+COPY --from=deps /srv/site/public ./public
+COPY --from=deps /srv/site/resources/lang ./resources/lang
+COPY --from=deps /srv/site/resources/views ./resources/views
+COPY --from=deps /srv/site/routes ./routes
+COPY --from=deps /srv/site/vendor ./vendor
 
 COPY environnement/config/php.ini /usr/local/etc/php/conf.d/zz-site.ini
 COPY environnement/config/pool.conf /usr/local/etc/php-fpm.d/zzz-site.conf

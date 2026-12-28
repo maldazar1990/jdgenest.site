@@ -8,7 +8,32 @@ permissions:
   contents: read
 
 jobs:
+  launchers:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            checksum: 82ed42072d958476ee5da1619366bcc6bff06cc567eb1403e83be3b03a21dd03
+          - os: windows-2022
+            checksum: f2f584bb9707daddd351c60e95f18ccee0d9215e95153364a09d78a08a9e5a4c
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2
+        with:
+          version: 3.55.0
+          checksum: ${{ matrix.checksum }}
+      - name: Vérifier les lanceurs
+        run: task --exit-code test
+      - name: Vérifier le kit synthétique
+        shell: bash
+        run: bash environnement/scripts/test/test-production-kit.sh
+
   build:
+    needs: launchers
     strategy:
       fail-fast: false
       matrix:
@@ -69,6 +94,84 @@ jobs:
               > "$RUNNER_TEMP/${image##*/}.manifest"
           done
           cmp "$RUNNER_TEMP/${SITE_IMAGE##*/}.manifest" "$RUNNER_TEMP/${WEB_IMAGE##*/}.manifest"
+      - name: Contrôler le contenu des images de production
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          forbidden='^srv/site/(\.env($|\.)|\.(git|github|agents|codex|claude|cursor|gemini|ai|vscode|idea|devcontainer)(/|$)|\.mcp\.json$|(AGENTS|CLAUDE|GEMINI)\.md$|node_modules(/|$)|tests(/|$)|public/hot$|resources/.*\.(js|ts|scss|css)$|package\.json$|pnpm-lock\.yaml$|vite\.config\.js$)'
+          # Exercise the expression before trusting it against either image.
+          for path in srv/site/.env srv/site/.git/config srv/site/.claude/settings.json srv/site/.mcp.json srv/site/AGENTS.md srv/site/resources/js/app.js srv/site/package.json; do
+            printf '%s\n' "$path" | grep -Eq "$forbidden" || { echo "Motif non détecté : $path" >&2; exit 1; }
+          done
+          for path in srv/site/config/app.php srv/site/resources/views/app.blade.php srv/site/public/build/app.css; do
+            if printf '%s\n' "$path" | grep -Eq "$forbidden"; then echo "Faux positif : $path" >&2; exit 1; fi
+          done
+          for image in "$SITE_IMAGE" "$WEB_IMAGE"; do
+            container=$(docker create --network none "$image")
+            trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+            docker export "$container" | tar -tf - > "$RUNNER_TEMP/files.txt"
+            docker rm "$container" >/dev/null
+            trap - EXIT
+            # Match paths in the final filesystem, without printing their contents.
+            if grep -E "$forbidden" "$RUNNER_TEMP/files.txt"; then
+              echo 'Fichiers de développement interdits dans une image de production.' >&2
+              exit 1
+            fi
+          done
+          docker run --rm --network none --entrypoint sh "$SITE_IMAGE" -ec '
+            for tool in composer node npm pnpm; do
+              if command -v "$tool" >/dev/null; then echo "Outil interdit : $tool" >&2; exit 1; fi
+            done
+            for package in laravel/boost laravel/tinker fakerphp/faker filp/whoops; do
+              if test -d "/srv/site/vendor/$package"; then echo "Dépendance DEV interdite : $package" >&2; exit 1; fi
+            done
+            if php -m | grep -qi "^xdebug$"; then echo "Xdebug interdit." >&2; exit 1; fi
+          '
+      - name: Détecter les secrets dans les couches site
+        if: github.ref == 'refs/heads/main'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.SITE_IMAGE }}
+          scanners: secret
+          format: json
+          output: site-secret-findings.json
+          exit-code: '1'
+          version: v0.77.0
+          cache: 'false'
+      - name: Détecter les secrets dans les couches web
+        if: github.ref == 'refs/heads/main'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.WEB_IMAGE }}
+          scanners: secret
+          format: json
+          output: web-secret-findings.json
+          exit-code: '1'
+          version: v0.77.0
+          cache: 'false'
+      - name: Bloquer les vulnérabilités critiques corrigibles du site
+        if: github.ref == 'refs/heads/main'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.SITE_IMAGE }}
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          version: v0.77.0
+          cache: 'false'
+      - name: Bloquer les vulnérabilités critiques corrigibles de web
+        if: github.ref == 'refs/heads/main'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.WEB_IMAGE }}
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          version: v0.77.0
+          cache: 'false'
       - name: Construire et vérifier les outils de développement
         if: github.ref == 'refs/heads/dev'
         shell: bash
@@ -352,3 +455,52 @@ jobs:
       - name: Fermer la session GHCR
         if: always()
         run: docker logout ghcr.io
+
+  publish-production-kit:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Assembler le kit de la paire publiée
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin >/dev/null
+          prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for target in site web; do
+            ref="$prefix-$target:$GITHUB_SHA"
+            docker buildx imagetools inspect "$ref" --raw > "$RUNNER_TEMP/$target.json"
+            jq -e '[.manifests[] | select(.platform.os == "linux") | .platform.architecture] | (index("amd64") != null and index("arm64") != null)' "$RUNNER_TEMP/$target.json" >/dev/null
+            digest=$(docker buildx imagetools inspect "$ref" | awk '/^Digest:/ {print $2; exit}')
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+            printf '%s\n' "$digest" > "$RUNNER_TEMP/$target.digest"
+          done
+          bash environnement/scripts/build-production-kit.sh "$RUNNER_TEMP/kit" "$GITHUB_SHA" "$(cat "$RUNNER_TEMP/site.digest")" "$(cat "$RUNNER_TEMP/web.digest")"
+          archive="jdgenest-production-$GITHUB_SHA.tar.gz"
+          tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner -C "$RUNNER_TEMP/kit" -czf "$archive" .
+          sha256sum "$archive" > "$archive.sha256"
+          echo "KIT_ARCHIVE=$archive" >> "$GITHUB_ENV"
+      - name: Attester la provenance du kit
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ env.KIT_ARCHIVE }}
+      - name: Publier une release versionnée pour la révision
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "prod-$GITHUB_SHA" "$KIT_ARCHIVE" "$KIT_ARCHIVE.sha256" \
+            --target "$GITHUB_SHA" --title "Production $GITHUB_SHA" \
+            --notes "Kit et images de production pour la révision $GITHUB_SHA. Vérifier l'attestation avant utilisation."
