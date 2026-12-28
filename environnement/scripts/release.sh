@@ -186,6 +186,7 @@ clean_production_checkout() {
     current=$(git config --bool --get core.sparseCheckout || :)
     if [[ $current == true ]]; then
         [[ -f $sparse_file ]] && { cmp -s "$sparse_file" <(production_checkout_patterns) ||
+            cmp -s "$sparse_file" <(production_checkout_patterns previous) ||
             cmp -s "$sparse_file" <(production_checkout_patterns legacy); } || {
             echo 'Checkout partiel personnalisé conservé ; nettoyage ignoré.' >&2
             return 1
@@ -204,6 +205,9 @@ production_checkout_patterns() {
             '!/environnement/README.md' '!/code/tests/' '!/code/boost.json' \
             '!/code/package.json' '!/code/package-lock.json' '!/code/pnpm-lock.yaml' \
             '!/code/pnpm-workspace.yaml' '!/code/vite.config.js'
+    fi
+    if [[ ${1:-} != legacy && ${1:-} != previous ]]; then
+        printf '%s\n' '!/install/'
     fi
 }
 
