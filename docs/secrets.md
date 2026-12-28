@@ -19,6 +19,8 @@ Avec `SECRET_MODE=file`, configurer `SECRET_DIR` vers un dossier privé hors du 
 
 Un fichier de configuration explicite peut être indiqué en dernier. `--manual` et `--secrets` exigent un terminal. En mode non interactif, les valeurs manquantes peuvent être importées sans génération. Voir `init --help` pour les options et les conditions.
 
+En mode fichier, `init`, `install`, `start` et `apply` peuvent importer les champs `SECRET_*` manquants de la configuration sans remplacer les fichiers existants non vides. Restreindre l'accès au fichier source et retirer les valeurs après import. `init --check` et `doctor` ne réalisent pas cet import.
+
 ## Reprise et confidentialité
 
 Pour une migration ou une restauration, conserver la clé Laravel et les identifiants d'origine ; une sauvegarde hors ligne peut en dépendre même si aucun volume n'est visible. Modifier un fichier secret ne modifie pas un compte MariaDB existant. Les lanceurs actuels ne déchiffrent pas automatiquement les anciennes clés DPAPI : récupérer la clé d'origine avant la reprise.

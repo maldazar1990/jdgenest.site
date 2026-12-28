@@ -12,9 +12,7 @@ Le fichier `.env` racine et le modèle [.env.example](../.env.example) règlent 
 
 ### Secrets Docker
 
-Suivre le [guide des secrets](secrets.md). En mode `SECRET_MODE=file`, réserver `init --fresh` à un projet neuf sans données à reprendre. Pour une migration, conserver la clé Laravel d'origine. En mode fichier, les secrets restent hors dépôt. Le mode `env` du modèle `.env.example` exige des valeurs `SECRET_*` fournies et refuse notamment `--fresh`, `--manual`, `--from-dir` et `--secrets`.
-
-En mode fichier, `init`, `install`, `start` et `apply` peuvent importer les champs `SECRET_*` manquants de la configuration sans remplacer les fichiers existants non vides. Restreindre l'accès au fichier source et retirer les valeurs après import. `init --check` et `doctor` ne réalisent pas cet import. `init --check` ne prouve pas que les secrets sont lisibles dans les conteneurs.
+Suivre le [guide des secrets](secrets.md) pour choisir le mode, préparer ou reprendre les secrets et comprendre les imports automatiques. Pour une migration, conserver la clé Laravel d'origine. `init --check` ne prouve pas que les secrets sont lisibles dans les conteneurs.
 
 ## Démarrer sur le poste de développement
 

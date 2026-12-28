@@ -17,8 +17,6 @@ task composer -- version
 
 Les arguments des tâches suivent `--`. Utiliser `task --exit-code ...` si un script doit récupérer exactement le code de retour de la commande ; sans cette option, Task renvoie son propre code d'erreur. `config`, `status`, `logs`, `stop`, `stop-worker` et `stop-scheduler` appellent Compose avec une sélection de configuration partagée. Les autres tâches appellent les scripts Bash spécialisés. `task build` indique que la compilation est faite par GitHub Actions. Ne pas transmettre de secrets en arguments.
 
-Depuis la racine, utiliser `task ACTION`. Sous Windows, le profil local utilise Docker Desktop et Git Bash.
-
 La configuration ordinaire est `.env` à la racine. Un fichier explicite sélectionne une configuration serveur. Pour `init`, si aucun fichier n'est fourni, `/etc/jdgenest/site.prod.defaults` est prioritaire s'il existe ; les autres commandes présentées ci-dessous utilisent `.env` par défaut.
 
 Pour réutiliser un fichier existant pendant une session, définir la variable
@@ -50,6 +48,7 @@ commande qui modifie des services ou des données.
 | `start`, `stop`, `restart` | Démarre sans construction, arrête les services et tâches, ou redémarre le site. |
 | `status`, `logs`, `doctor` | Affiche l'état, les 100 dernières lignes ou diagnostique les services actifs. |
 | `apply` | Applique la configuration sans reconstruire et actualise les tâches déjà actives. |
+| `clean` | Retire du checkout Git de production les fichiers de développement ciblés, sans toucher aux fichiers non suivis. |
 | `worker`, `scheduler` | Démarre la tâche demandée ; `stop-worker` et `stop-scheduler` l'arrêtent. |
 | `artisan ...` | Exécute Artisan dans le conteneur actif. |
 | `permissions fix` | Propose une correction ciblée de répertoires des volumes après aperçu et confirmation. |
@@ -75,7 +74,7 @@ task restore -- --env-file /etc/jdgenest/site.defaults --all /chemin/archive
 
 `update --check` contacte le dépôt distant et compare les révisions sans déployer. `update` exige une branche suivie, propre et compatible avec une avance rapide et télécharge les images publiées. Les options de compilation locale ne sont plus disponibles. `rollback --confirm-compatible` réactive les images précédentes sans restaurer les données : vérifier d'abord leur compatibilité avec la base. Voir [déploiement](deployment.md#mise-à-jour-des-images).
 
-Après une mise à jour Git réussie en production, un checkout partiel retire les fichiers suivis de développement ciblés (`.agents`, `.codex`, `.vscode`, `.github`, `wiki-brouillon`, `.env.example`, `LIRE-MOI.txt`, documentation racine, tests applicatifs et fichiers d'outillage frontend, y compris les sources JS/Sass dans `code`). Les fichiers locaux non suivis sont conservés. Une configuration de checkout partiel différente est respectée et le nettoyage est ignoré avec un avertissement. `update --check`, le développement et le kit autonome ne modifient pas ce réglage. Pour retrouver tous les fichiers suivis, utiliser `git sparse-checkout disable` depuis le dépôt concerné ; une prochaine mise à jour de production réactivera le nettoyage. Sans `.env.example`, l'initialisation d'une configuration racine absente et l'import Laravel local ne sont pas disponibles ; le modèle serveur `environnement/config/production.example` reste présent.
+Après une mise à jour Git réussie en production, un checkout partiel retire les fichiers suivis de développement ciblés (`.agents`, `.codex`, `.vscode`, `.github`, `wiki-brouillon`, `.env.example`, documentation racine, tests applicatifs et fichiers d'outillage frontend, y compris les sources JS/Sass dans `code`). Il exclut aussi certains anciens chemins documentaires, comme `LIRE-MOI.txt`. Les fichiers locaux non suivis sont conservés. Une configuration de checkout partiel différente est respectée et le nettoyage est ignoré avec un avertissement. `update --check`, le développement et le kit autonome ne modifient pas ce réglage. Pour retrouver tous les fichiers suivis, utiliser `git sparse-checkout disable` depuis le dépôt concerné ; une prochaine mise à jour de production réactivera le nettoyage. Sans `.env.example`, l'initialisation d'une configuration racine absente et l'import Laravel local ne sont pas disponibles ; le modèle serveur `environnement/config/production.example` reste présent.
 
 Pour effectuer ce nettoyage sans mise à jour ni Docker : `task clean -- /chemin/vers/site.defaults` (ou `task clean` avec la configuration par défaut). Le profil doit être en production et les fichiers suivis doivent être propres. Les fichiers non suivis restent en place ; la commande refuse un kit autonome et un checkout partiel personnalisé.
 

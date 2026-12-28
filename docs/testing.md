@@ -2,7 +2,7 @@
 
 Exécuter `task test` depuis Git Bash sous Windows ou Bash sous Linux et macOS. Ces tests utilisent des configurations synthétiques et Docker simulé ; ils ne valident pas les services réels ni les systèmes non testés.
 
-`task test` vérifie la transmission des arguments, Artisan, la publication simulée et, sous Windows, les actions de services, le refus d'un contexte distant pour le profil local et d'un montage non conforme.
+`task test` vérifie la transmission des arguments, Artisan, la publication simulée et le nettoyage Git de production dans un dépôt temporaire. Sous Windows, il contrôle aussi les actions de services, le refus d'un contexte distant pour le profil local et d'un montage non conforme.
 Le workflow de sécurité exécute également ces tests sur les runners Windows et Linux AMD64 ; une exécution locale ne démontre pas que le workflow distant a réussi.
 
 `bash environnement/scripts/test/test-production-kit.sh` assemble un kit

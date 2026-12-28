@@ -8,7 +8,7 @@ Sous Windows, prévoir Git pour Windows avec Git Bash, Go Task, Docker Desktop e
 
 ## Première installation
 
-1. Cloner le dépôt et ouvrir Git Bash à sa racine, là où se trouve `Taskfile.yml`.
+1. Cloner le dépôt de développement, choisir la branche `dev` et ouvrir Git Bash à sa racine, là où se trouve `Taskfile.yml`. Attendre la publication des images de cette révision avant l'installation.
 2. Suivre la section [Installer en développement](https://github.com/maldazar1990/jdgenest.site#installer-en-développement) pour préparer la configuration locale et les secrets. Ne pas publier de secrets.
 3. Vérifier la configuration, puis installer les images et démarrer les services :
 
@@ -24,4 +24,4 @@ Pour les sessions suivantes, utiliser `task start`. Pour afficher les commandes 
 
 ## Voir ses changements
 
-Les vues, routes et sources PHP montées dans le profil Windows sont visibles après rechargement. Pour les changements JavaScript et Sass, lancer `task node -- start` afin d'utiliser Vite ; l'arrêter avec `task node -- stop`. Pour les limites et les autres environnements, consulter le [guide de développement](https://github.com/maldazar1990/jdgenest.site/blob/main/docs/development.md).
+Les vues, routes et sources PHP montées dans le profil Windows sont visibles après rechargement, sous réserve de leur compatibilité avec les dépendances de l'image. Pour les changements JavaScript et Sass, lancer `task node -- start` afin d'utiliser Vite ; l'arrêter avec `task node -- stop`. Pour les limites et les autres environnements, consulter le [guide de développement](https://github.com/maldazar1990/jdgenest.site/blob/main/docs/development.md).

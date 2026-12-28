@@ -16,4 +16,4 @@ Les migrations, restaurations et permissions doivent être examinées avant exé
 
 ## Publier et administrer
 
-Les images sont construites par GitHub Actions et publiées sur GHCR. Attendre la publication de la révision avant une mise à jour qui en dépend. Pour un serveur, suivre le [guide de déploiement](https://github.com/maldazar1990/jdgenest.site/blob/main/docs/deployment.md) et vérifier séparément les sauvegardes, la restauration et les tâches de fond.
+Les images sont construites par GitHub Actions et publiées sur GHCR. Attendre la publication de la révision avant une mise à jour qui en dépend. La page [Déploiement et sauvegardes](Déploiement-et-sauvegardes) indique où trouver les contrôles et procédures applicables au serveur.

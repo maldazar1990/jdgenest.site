@@ -22,7 +22,7 @@
 
 - **Application** · [Architecture](architecture.md) · [Données et migrations](database.md) · [API](api.md)
 - **Exploitation** · [Infrastructure](infrastructure.md) · [Sécurité](security.md) · [Performance](performance.md)
-- **Choix techniques** · [Décision Docker](decisions/001-docker.md) · [Historique](modernisation.md) · [Feuille de route](roadmap.md)
+- **Choix techniques** · [Décision Docker](decisions/001-docker.md) · [Historique](modernisation.md)
 - **Outils d’assistance** · [IA](ai.md) · [MCP](mcp.md)
 
 Lorsqu’une commande change, vérifier ses exemples et ses liens dans le README et le guide concerné. Comparer la documentation aux scripts et aux modifications Git en cours.

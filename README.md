@@ -99,6 +99,7 @@ Utiliser `task ACTION` ; placer les options et arguments après `--`. Pour Artis
 | `task permissions -- fix` | Proposer une correction limitée de volumes Docker identifiés |
 | `task apply` | Appliquer les paramètres avec les images disponibles |
 | `task update -- --check` | Comparer la branche avec sa branche distante sans déployer |
+| `task clean` | Retirer du checkout de production les fichiers de développement ciblés |
 
 Les commandes de sauvegarde, de restauration, de permissions et d’Artisan utilisent `--env-file` pour sélectionner le serveur. Voir les [exemples par environnement](docs/commandes.md#choisir-le-lanceur). `permissions fix` ne couvre pas les montages hôte ni tous les fichiers : consulter ses [conditions et limites](docs/docker.md#utilisateurs-et-permissions).
 

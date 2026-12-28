@@ -1,12 +1,20 @@
-## Découvrir
+## Bien démarrer
 
 - [Accueil](Home)
-- [Le projet](Découvrir-le-projet)
+- [Découvrir le projet](Découvrir-le-projet)
+- [Historique du projet](Historique-du-projet)
 - [Démarrer en développement](Démarrer-en-développement)
 - [Contribuer et vérifier](Contribuer-et-vérifier)
+- [FAQ développement](FAQ-developpement)
+- [Questions récentes](Questions-récentes)
 
-## Références
+## Comprendre et administrer
 
-- [Documentation complète](https://github.com/maldazar1990/jdgenest.site/blob/main/docs/README.md)
-- [Commandes](https://github.com/maldazar1990/jdgenest.site/blob/main/docs/commandes.md)
-- [Diagnostic](https://github.com/maldazar1990/jdgenest.site/blob/main/docs/troubleshooting.md)
+- [Commandes et diagnostic](Commandes-et-diagnostic)
+- [Application et données](Application-et-données)
+- [Infrastructure et stockage](Infrastructure-et-stockage)
+- [Sécurité et secrets](Sécurité-et-secrets)
+- [Déploiement et sauvegardes](Déploiement-et-sauvegardes)
+- [FAQ exploitation](FAQ-exploitation)
+- [Outils IA](IA-et-évolution-du-projet)
+- [Index des références](Index-des-références)
